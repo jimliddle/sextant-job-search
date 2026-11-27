@@ -71,7 +71,7 @@
 
           <fieldset class="step">
             <legend><span class="step-n">2</span>Choose where to search</legend>
-            <p class="hint step-intro">Sextant uses your own accounts with these services. Indeed can be searched with Apify or HasData, LinkedIn with Apify or Apollo.io, and Google Jobs with Apify.</p>
+            <p class="hint step-intro">Sextant uses your own accounts with these services. Indeed can be searched with Apify or HasData, and LinkedIn with Apify or Apollo.io.</p>
             <div class="field"><span id="setup-provider-label">Search Indeed with</span>
               <div class="seg" role="radiogroup" aria-labelledby="setup-provider-label">
                 <label><input type="radio" name="setup-provider" value="apify" checked><span>Apify</span></label>
@@ -85,8 +85,6 @@
                 <label><input type="radio" name="setup-li-provider" value="apollo"><span>Apollo.io</span></label>
               </div>
             </div>
-            <label class="toggle setup-google"><input type="checkbox" id="setup-google"><span>Also search Google Jobs (uses your Apify token)</span></label>
-            <p class="hint setup-google-note">Google Jobs gathers listings from many sites, including company careers pages that aren't on Indeed or LinkedIn. Jobs found on more than one site are shown once.</p>
             <label class="field" id="setup-apify-field"><span>Apify API token</span>
               <input type="password" id="setup-apify" autocomplete="off" spellcheck="false" maxlength="200" placeholder="apify_api_…">
               <small><span id="setup-apify-why">Searches Indeed and LinkedIn.</span> New to Apify? <a href="https://console.apify.com/sign-up" target="_blank" rel="noopener noreferrer">Create a free account</a>, then <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">copy your API token</a>.</small>
@@ -239,15 +237,6 @@
                   </div>
                 </div>
               </div>
-              <div class="source-block">
-                <label class="toggle"><input type="checkbox" id="s-google"><span>Google Jobs</span></label>
-                <div class="source-opts" id="google-opts">
-                  <p class="hint source-note">Searched through Apify with your Apify token. Covers company careers pages and other job sites, and uses the plan's "Posted within" setting.</p>
-                  <label class="field narrow"><span>Results per search</span>
-                    <input type="number" id="s-google-max" min="5" max="200" step="5" inputmode="numeric">
-                  </label>
-                </div>
-              </div>
             </details>
 
             <div class="run">
@@ -295,7 +284,6 @@
               <label><input type="radio" name="src" value="all" checked><span>All</span></label>
               <label><input type="radio" name="src" value="indeed"><span>Indeed</span></label>
               <label><input type="radio" name="src" value="linkedin"><span>LinkedIn</span></label>
-              <label><input type="radio" name="src" value="google"><span>Google</span></label>
             </div>
             <label class="toggle"><input type="checkbox" id="new-only"><span>New only</span></label>
             <label class="toggle"><input type="checkbox" id="show-closed"><span>Closed</span></label>
@@ -322,7 +310,7 @@
       <p class="muted" id="keys-where"></p>
       <label class="field"><span>Apify API token</span>
         <input type="password" id="k-apify" autocomplete="off" spellcheck="false" maxlength="200">
-        <small>Needed if you search Indeed or LinkedIn with Apify, or search Google Jobs. <a href="https://console.apify.com/sign-up" target="_blank" rel="noopener noreferrer">Create an account</a> or <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">get your token</a>. Tip: make a separate token for Sextant with an expiry date, so you can revoke it without affecting anything else.</small>
+        <small>Needed if you search Indeed or LinkedIn with Apify. <a href="https://console.apify.com/sign-up" target="_blank" rel="noopener noreferrer">Create an account</a> or <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">get your token</a>. Tip: make a separate token for Sextant with an expiry date, so you can revoke it without affecting anything else.</small>
       </label>
       <label class="field"><span>HasData API key</span>
         <input type="password" id="k-hasdata" autocomplete="off" spellcheck="false" maxlength="200">

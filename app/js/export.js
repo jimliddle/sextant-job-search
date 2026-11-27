@@ -6,7 +6,7 @@ import { siteLabel } from './core/normalize.js';
 // spreadsheet formula injection: a cell that starts with = + - @ tab or return
 // is prefixed with an apostrophe so Excel, Sheets and Numbers treat it as text.
 
-const SOURCE_NAME = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io', google: 'Google Jobs' };
+const SOURCE_NAME = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io' };
 
 export function csvCell(value) {
   let s = value === null || value === undefined ? '' : String(value);
@@ -50,7 +50,6 @@ export function describePlan(spec) {
     const via = spec.linkedin.provider === 'apollo' ? 'LinkedIn via Apollo.io' : 'LinkedIn';
     sources.push(spec.linkedin.remoteOnly && spec.linkedin.provider !== 'apollo' ? `${via} (remote only)` : via);
   }
-  if (spec.google?.enabled) sources.push('Google Jobs');
   const filters = [`posted within ${spec.filters.maxAgeDays} days`];
   if (spec.filters.excludeTitleWords.length) filters.push(`leaving out titles with ${spec.filters.excludeTitleWords.join(', ')}`);
   if (spec.filters.excludeCompanies.length) filters.push(`leaving out ${spec.filters.excludeCompanies.join(', ')}`);

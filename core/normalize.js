@@ -74,7 +74,6 @@ const BOARDS = [
   [/(^|\.)wellfound\.com$/, 'Wellfound'],
   [/(^|\.)welcometothejungle\.com$/, 'Welcome to the Jungle'],
   [/(^|\.)dice\.com$/, 'Dice'],
-  [/(^|\.)google\./, 'Google'],
   [/(^|\.)bebee\.com$/, 'BeBee'],
   [/(^|\.)learn4good\.com$/, 'Learn4Good'],
   [/(^|\.)jobleads\./, 'JobLeads'],
@@ -189,11 +188,6 @@ function finish(job) {
     tags: (job.tags || []).map((t) => clean(t, 40)).filter(Boolean).slice(0, 6),
     _text: clean(`${job.title} ${job.description || ''}`, 4000).toLowerCase(),
   };
-  if (job.altUrls?.length) {
-    const alts = [...new Set(job.altUrls.map(canonicalUrl).filter((u) => u && u !== url))];
-    out.altKeys = alts.map(hash).slice(0, 20);
-    out.alsoOn = alts.slice(0, 5).map((u) => ({ source: boardOf(u)?.source || 'web', url: u }));
-  }
   return out;
 }
 
@@ -269,45 +263,5 @@ export function fromApollo(item, now) {
     salary: '',
     tags: [],
     description: '',
-  });
-}
-
-/**
- * Google Jobs via Apify. Works with memo23/google-jobs-scraper (companyName,
- * applyLinks[{board,url}], postedDate, postedRaw) and datalume/google-jobs-scraper
- * (company, applyLinks[{site,url,direct,titleMatch}], postedDate, postedAgo).
- * The main link is the employer's own page if there is one, then LinkedIn, then Indeed.
- */
-export function fromGoogleJobs(item, now) {
-  const links = [];
-  for (const l of Array.isArray(item.applyLinks) ? item.applyLinks : []) {
-    if (!l || l.titleMatch === false) continue; // the listing's link points at a different job
-    if (safeHttpsUrl(l.url)) links.push(l.url);
-  }
-  if (safeHttpsUrl(item.applyUrl) && !links.includes(item.applyUrl)) links.unshift(item.applyUrl);
-  if (!links.length) return null;
-  const rank = (u) => {
-    const b = boardOf(u);
-    return !b ? 0 : b.source === 'linkedin' ? 1 : b.source === 'indeed' ? 2 : b.name === 'Google' ? 9 : 3;
-  };
-  const sorted = [...links].sort((a, b) => rank(a) - rank(b));
-  const salary = item.salary && typeof item.salary === 'object'
-    ? { min: item.salary.min, max: item.salary.max, currency: item.salary.currency, type: item.salary.unit || item.salary.period }
-    : item.salaryText || item.salaryRaw || item.salary;
-  const tags = [item.schedule, item.remote ? 'Remote' : null]
-    .concat(Array.isArray(item.employmentTypes) ? item.employmentTypes : [])
-    .filter((t) => typeof t === 'string' && t);
-  return finish({
-    source: 'google',
-    title: item.title,
-    company: item.companyName || item.company,
-    location: item.location,
-    rawUrl: sorted[0],
-    altUrls: sorted.slice(1),
-    postedAt: parsePostedDate(item.postedDate, now) || parsePostedDate(item.postedRaw || item.postedAgo, now),
-    postedText: item.postedRaw || item.postedAgo || '',
-    salary,
-    tags,
-    description: item.description,
   });
 }

@@ -28,8 +28,8 @@ function priority(job) {
 
 /**
  * Shows each job once. Two listings are the same job when:
- *   - they share a job link or ID (Google Jobs and Apollo results carry the
- *     LinkedIn and Indeed links for the same job), or
+ *   - they share a job link or ID (an Apollo.io result can carry the same
+ *     LinkedIn link as an Apify one), or
  *   - they have the same title, company and city after tidying, on any site
  *     (which also folds reposts of the same job).
  * The other listings are kept as "also on" links, and their keys are remembered

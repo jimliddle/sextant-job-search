@@ -22,7 +22,7 @@ const MAX_JOBS = 3000;
 const MAX_SEEN = 20000;
 const txt = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
-const SOURCES = new Set(['indeed', 'linkedin', 'apollo', 'google']);
+const SOURCES = new Set(['indeed', 'linkedin', 'apollo']);
 const ALSO_SOURCES = new Set([...SOURCES, 'web']);
 
 /** Rebuild a stored job field by field, so corrupted or tampered data can't break the page. */

@@ -9,12 +9,12 @@ It all runs in your GitHub account. Your API keys and email address are stored t
 | Service | What it's for | Cost |
 |---|---|---|
 | GitHub | Runs the daily search with GitHub Actions | The free allowance is far more than this needs |
-| [Apify](https://console.apify.com/sign-up) | Indeed, LinkedIn and Google Jobs, unless you use HasData or Apollo.io for those | Paid per result from your Apify credit |
+| [Apify](https://console.apify.com/sign-up) | Indeed and LinkedIn, unless you use HasData or Apollo.io for those | Paid per result from your Apify credit |
 | [HasData](https://app.hasdata.com/sign-up) | Indeed, only if `indeed.provider` is `"hasdata"` | Free for about 100 Indeed requests a month |
 | [Apollo.io](https://app.apollo.io/#/signup) | LinkedIn, only if `linkedin.provider` is `"apollo"` | About 11 Apollo credits per search; needs a paid plan or a free account on a work email |
 | [Resend](https://resend.com/signup) | Sending the email | Free tier |
 
-In Apify, open [curious_coder/linkedin-jobs-scraper](https://apify.com/curious_coder/linkedin-jobs-scraper) once and accept its terms. Do the same for [misceres/indeed-scraper](https://apify.com/misceres/indeed-scraper) if you search Indeed through Apify, and for [memo23/google-jobs-scraper](https://apify.com/memo23/google-jobs-scraper) if you search Google Jobs.
+In Apify, open [curious_coder/linkedin-jobs-scraper](https://apify.com/curious_coder/linkedin-jobs-scraper) once and accept its terms. Do the same for [misceres/indeed-scraper](https://apify.com/misceres/indeed-scraper) if you search Indeed through Apify.
 
 Resend will only send from a domain you've verified with them. While you're testing, you can send from `onboarding@resend.dev`, but only to the address you signed up to Resend with.
 
@@ -30,7 +30,7 @@ Resend will only send from a domain you've verified with them. While you're test
 
    | Secret | Value |
    |---|---|
-   | `APIFY_TOKEN` | Needed if you use Apify, including for Google Jobs. [Get it here](https://console.apify.com/settings/integrations). A token made just for this, with an expiry date, is safest. |
+   | `APIFY_TOKEN` | Needed if you use Apify. [Get it here](https://console.apify.com/settings/integrations). A token made just for this, with an expiry date, is safest. |
    | `HASDATA_API_KEY` | Only needed if you use HasData for Indeed. It's on your [HasData dashboard](https://app.hasdata.com/). |
    | `APOLLO_API_KEY` | Only needed if you use Apollo.io for LinkedIn. [How to create one](https://docs.apollo.io/docs/create-api-key); a scoped key needs `mixed_companies/search` and `organizations/job_postings`. |
    | `RESEND_API_KEY` | Your Resend API key, from the [API keys page](https://resend.com/api-keys) |
@@ -55,22 +55,20 @@ Edit `config/search.json`, or change your plan in Sextant and download the kit a
 |---|---|
 | `searches` | Up to 10 `{ "keywords", "location" }` pairs. Use `"Remote"` as the location for remote jobs. |
 | `refine.experience` | Experience levels: any of `internship`, `entry`, `associate`, `mid_senior`, `director`, `executive`. LinkedIn applies these itself. |
-| `refine.industries` | Industries, such as `software`, `it_services`, `financial`, `health`, `marketing`. LinkedIn and Apollo.io filter by the hiring company's industry; Indeed and Google Jobs get the industry's words added to their search. The full list is in `scripts/lib/core/refine.js`. |
+| `refine.industries` | Industries, such as `software`, `it_services`, `financial`, `health`, `marketing`. LinkedIn and Apollo.io filter by the hiring company's industry; Indeed gets the industry's words added to its search. The full list is in `scripts/lib/core/refine.js`. |
 | `refine.excludeSeniorTitles` | `true` leaves out jobs with Senior, Sr, Lead, Principal, Director, Head of, VP, Chief or Enterprise in the title |
 | `filters.excludeTitleWords` | Skips jobs whose title contains any of these words |
 | `filters.excludeCompanies` | Skips these companies |
 | `filters.includeAny` | If set, keeps only jobs that mention at least one of these words |
-| `filters.maxAgeDays` | Ignores postings older than this many days. Google Jobs uses it as its date filter too. |
+| `filters.maxAgeDays` | Ignores postings older than this many days. |
 | `indeed.provider` | `"apify"` or `"hasdata"` |
 | `linkedin.provider` | `"apify"` or `"apollo"` |
 | `linkedin.apolloCompaniesPerSearch` | With Apollo, how many hiring companies to check per search (each costs a credit) |
-| `google.enabled` | `true` to also search Google Jobs through Apify. It covers company careers pages and other job sites; jobs found on more than one site are sent once. |
-| `google.maxResultsPerSearch` | The most Google Jobs results per search |
-| `indeed.country`, `indeed.domain` | Which country to search, such as `GB` and `uk.indeed.com`. Google Jobs uses the same country. |
+| `indeed.country`, `indeed.domain` | Which country to search, such as `GB` and `uk.indeed.com`. |
 | `indeed.maxResultsPerSearch`, `linkedin.maxResultsPerSearch` | The most results to fetch per search. This also caps what Apify charges. |
 | `linkedin.postedWithinDays` | Only LinkedIn jobs posted in the last this-many days |
 | `linkedin.remoteOnly` | Only remote LinkedIn jobs |
-| `apify.indeedActor`, `apify.linkedinActor`, `apify.googleActor` | Use different Apify actors, written as `owner~name` |
+| `apify.indeedActor`, `apify.linkedinActor` | Use different Apify actors, written as `owner~name` |
 | `email.maxJobsInEmail` | The most jobs listed in one email |
 | `email.sendWhenNoNewJobs` | Sends an email even on days with nothing new |
 | `email.appUrl` | The Sextant address the email's "Open Sextant" button links to |
@@ -85,7 +83,7 @@ The workflow can only read your repository; it never writes to it. There are no 
 
 The kit doesn't store or publish job listings anywhere. They go straight into the email to the addresses in `EMAIL_TO`. Job titles and descriptions come from scraped pages, so the email escapes them and only uses `https` links.
 
-If Indeed, LinkedIn or Google Jobs can't be reached, results from the others are still emailed, and the email says which source failed.
+If Indeed or LinkedIn can't be reached, results from the other are still emailed, and the email says which source failed.
 
 ## Trying it locally
 
@@ -97,4 +95,4 @@ The email it would have sent is saved in `out/email-preview.html`. To test with 
 
 ## Scraping
 
-Apify and HasData collect public job listings from Indeed, LinkedIn and Google Jobs automatically, which is known as scraping. LinkedIn's and Google's terms of service prohibit it. The actors read public pages without logging in, but using them is at your own risk. Apollo.io is different: it supplies job postings from its own company data through its official API.
+Apify and HasData collect public job listings from Indeed and LinkedIn automatically, which is known as scraping. LinkedIn's and Indeed's terms of service prohibit it. The actors read public pages without logging in, but using them is at your own risk. Apollo.io is different: it supplies job postings from its own company data through its official API.

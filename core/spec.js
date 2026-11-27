@@ -11,16 +11,13 @@ export function defaultSpec() {
     refine: defaultRefine(),
     filters: { includeAny: [], excludeTitleWords: ['intern', 'internship'], excludeCompanies: [], maxAgeDays: 30 },
     indeed: { enabled: true, provider: 'apify', domain: 'www.indeed.com', country: 'US', sort: 'date', pagesPerSearch: 2, maxResultsPerSearch: 30, includeSponsored: false },
-    google: { enabled: false, maxResultsPerSearch: 30 },
     linkedin: { enabled: true, provider: 'apify', postedWithinDays: 7, remoteOnly: false, maxResultsPerSearch: 30, apolloCompaniesPerSearch: 10 },
     apify: {
       indeedActor: 'misceres~indeed-scraper',
       linkedinActor: 'curious_coder~linkedin-jobs-scraper',
-      googleActor: 'memo23~google-jobs-scraper',
       maxRunMinutes: 10,
       indeedInputOverrides: {},
       linkedinInputOverrides: {},
-      googleInputOverrides: {},
     },
   };
 }
@@ -54,7 +51,6 @@ export function sanitizeSpec(input = {}) {
   const ind = i.indeed || {};
   const li = i.linkedin || {};
   const ap = i.apify || {};
-  const go = i.google || {};
   const domain = str(ind.domain, 40).toLowerCase();
 
   return {
@@ -76,10 +72,6 @@ export function sanitizeSpec(input = {}) {
       maxResultsPerSearch: int(ind.maxResultsPerSearch, 5, LIMITS.perSearch, d.indeed.maxResultsPerSearch),
       includeSponsored: bool(ind.includeSponsored, false),
     },
-    google: {
-      enabled: bool(go.enabled, false),
-      maxResultsPerSearch: int(go.maxResultsPerSearch, 5, LIMITS.perSearch, d.google.maxResultsPerSearch),
-    },
     linkedin: {
       enabled: bool(li.enabled, true),
       provider: li.provider === 'apollo' ? 'apollo' : 'apify',
@@ -91,11 +83,9 @@ export function sanitizeSpec(input = {}) {
     apify: {
       indeedActor: ACTOR_RE.test(ap.indeedActor || '') ? ap.indeedActor : d.apify.indeedActor,
       linkedinActor: ACTOR_RE.test(ap.linkedinActor || '') ? ap.linkedinActor : d.apify.linkedinActor,
-      googleActor: ACTOR_RE.test(ap.googleActor || '') ? ap.googleActor : d.apify.googleActor,
       maxRunMinutes: int(ap.maxRunMinutes, 1, 30, d.apify.maxRunMinutes),
       indeedInputOverrides: plainObject(ap.indeedInputOverrides),
       linkedinInputOverrides: plainObject(ap.linkedinInputOverrides),
-      googleInputOverrides: plainObject(ap.googleInputOverrides),
     },
   };
 }

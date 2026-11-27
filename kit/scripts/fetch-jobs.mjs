@@ -5,7 +5,7 @@
 // state/seen.json, a list of opaque job keys and dates, in the GitHub Actions cache.
 //
 // Secrets (GitHub Actions → Settings → Secrets and variables → Actions):
-//   APIFY_TOKEN       Apify (Indeed, LinkedIn and Google Jobs, depending on the plan)
+//   APIFY_TOKEN       Apify (Indeed and LinkedIn, depending on the plan)
 //   HASDATA_API_KEY   Indeed when indeed.provider = "hasdata"
 //   APOLLO_API_KEY    LinkedIn when linkedin.provider = "apollo"
 //   RESEND_API_KEY, EMAIL_TO, EMAIL_FROM
@@ -46,7 +46,7 @@ async function main() {
 
   const fixture = (name) => async () => readJson(join(P.fixtures, `${name}.json`), []);
   const fetchers = MOCK
-    ? { indeedApify: fixture('indeed-apify'), indeedHasData: fixture('indeed-hasdata'), linkedin: fixture('linkedin-apify'), linkedinApollo: fixture('linkedin-apollo'), google: fixture('google-apify') }
+    ? { indeedApify: fixture('indeed-apify'), indeedHasData: fixture('indeed-hasdata'), linkedin: fixture('linkedin-apify'), linkedinApollo: fixture('linkedin-apollo') }
     : undefined;
 
   const seen = await readJson(P.seen, {});
