@@ -42,10 +42,7 @@
     "enabled": true,
     "subjectPrefix": "Sextant",
     "maxJobsInEmail": 40,
-    "sendWhenNoNewJobs": false
-  },
-  "retention": {
-    "keepOnSiteDays": 14,
-    "rememberSeenDays": 180
+    "sendWhenNoNewJobs": false,
+    "appUrl": "https://jimliddle.github.io/sextant-job-search/"
   }
 }

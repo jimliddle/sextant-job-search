@@ -5,32 +5,41 @@ on:
     # Daily at 06:41 UTC. For Mondays only use "41 6 * * 1".
     - cron: "41 6 * * *"
   workflow_dispatch: {}
-  push:
-    branches: [main]
-    paths: ["site/**", "config/**", ".github/workflows/sextant.yml"]
 
 concurrency:
   group: sextant
   cancel-in-progress: false
 
-permissions: {}
+# Read-only: the workflow never writes to the repository. Job data is emailed,
+# not stored; the only thing kept between runs is the "seen jobs" record, in
+# GitHub's Actions cache.
+permissions:
+  contents: read
 
 jobs:
   search:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    permissions:
-      contents: write # commit the updated job list
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
 
+      # The newest saved "seen jobs" record, if there is one. GitHub deletes caches
+      # unused for 7 days, so after a long pause every job counts as new again.
+      - name: Restore the seen-jobs record
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: state/seen.json
+          key: sextant-seen-${{ github.run_id }}
+          restore-keys: sextant-seen-
+
       # No npm install: the kit has no dependencies.
       - name: Search and email new jobs
-        if: github.event_name != 'push'
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           HASDATA_API_KEY: ${{ secrets.HASDATA_API_KEY }}
@@ -38,36 +47,11 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
           EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
-          SITE_URL: ${{ vars.SITE_URL }}
         run: node scripts/fetch-jobs.mjs
 
-      - name: Save results
-        if: github.event_name != 'push'
-        run: |
-          git config user.name  "sextant-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data/jobs.json state/seen.json
-          if git diff --cached --quiet; then echo "No changes"; else
-            git commit -m "Jobs $(date -u +%Y-%m-%dT%H:%MZ)" && git push
-          fi
-
-      - name: Package dashboard
-        if: vars.DASHBOARD == 'pages'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      # Saved only when the run succeeded, so a failed email is retried next time.
+      - name: Save the seen-jobs record
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: site
-
-  dashboard:
-    needs: search
-    if: vars.DASHBOARD == 'pages'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+          path: state/seen.json
+          key: sextant-seen-${{ github.run_id }}

@@ -8,13 +8,13 @@ function jobMeta(j) {
   return [j.company, j.location, j.salary, j.postedText || (j.postedAt ? j.postedAt.slice(0, 10) : '')].filter(Boolean);
 }
 
-export function buildEmail({ newJobs, totalActive, siteUrl, failedSources, cfg, now }) {
+export function buildEmail({ newJobs, totalActive, appUrl, failedSources, cfg, now }) {
   const max = cfg.email.maxJobsInEmail || 40;
   const shown = newJobs.slice(0, max);
   const extra = newJobs.length - shown.length;
   const date = now.toISOString().slice(0, 10);
   const subject = `${cfg.email.subjectPrefix || 'Sextant'}: ${newJobs.length} new job${newJobs.length === 1 ? '' : 's'} (${date})`;
-  const safeSite = siteUrl && /^https:\/\//.test(siteUrl) ? siteUrl : null;
+  const safeSite = typeof appUrl === 'string' && /^https:\/\/[^\s"'<>]+$/.test(appUrl) ? appUrl : null;
 
   const warn = failedSources.length
     ? `<p style="background:#fff4e5;border-left:4px solid #f59e0b;padding:10px 12px;margin:0 0 16px;font-size:14px">
@@ -35,7 +35,7 @@ export function buildEmail({ newJobs, totalActive, siteUrl, failedSources, cfg, 
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#edf1f4;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827">
   <div style="max-width:640px;margin:0 auto;background:#fff;border-radius:8px;padding:24px">
     <h1 style="font-size:20px;margin:0 0 4px">${newJobs.length} new job${newJobs.length === 1 ? '' : 's'}</h1>
-    <p style="margin:0 0 16px;color:#6b7280;font-size:14px">${totalActive} open in total · ${esc(date)}</p>
+    <p style="margin:0 0 16px;color:#6b7280;font-size:14px">${totalActive} matching jobs found today, ${esc(date)}</p>
     ${warn}
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${rows || '<tr><td style="color:#6b7280">Nothing new this time.</td></tr>'}</table>
     ${extra > 0 ? `<p style="font-size:14px;color:#374151">…and ${extra} more.</p>` : ''}
@@ -43,12 +43,12 @@ export function buildEmail({ newJobs, totalActive, siteUrl, failedSources, cfg, 
   </div></body></html>`;
 
   const text = [
-    `${newJobs.length} new jobs (${date}), ${totalActive} open in total.`,
+    `${newJobs.length} new jobs (${date}), ${totalActive} matching jobs found today.`,
     failedSources.length ? `Warning: couldn't reach ${failedSources.join(', ')}.` : '',
     '',
     ...shown.map((j) => `- ${j.title} [${SOURCE_LABEL[j.source] || j.source}]\n  ${jobMeta(j).join(' · ')}\n  ${j.url}`),
     extra > 0 ? `...and ${extra} more.` : '',
-    safeSite ? `\nAll jobs: ${safeSite}` : '',
+    safeSite ? `\nSearch again or refine your plan in Sextant: ${safeSite}` : '',
   ].join('\n');
 
   return { subject, html, text };

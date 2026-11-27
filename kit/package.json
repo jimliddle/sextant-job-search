@@ -1,14 +1,15 @@
 {
   "name": "sextant-email-alerts",
   "version": "1.0.0",
-  "description": "Runs your Sextant search plan on a schedule and emails new jobs",
+  "description": "Runs your Sextant search plan on a schedule and emails jobs you have not been sent before",
   "private": true,
   "type": "module",
   "scripts": {
     "fetch": "node scripts/fetch-jobs.mjs",
-    "mock": "MOCK=1 node scripts/fetch-jobs.mjs",
-    "serve": "python3 -m http.server 8000 --directory site"
+    "mock": "MOCK=1 node scripts/fetch-jobs.mjs"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT"
 }

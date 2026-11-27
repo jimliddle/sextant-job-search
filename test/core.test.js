@@ -90,7 +90,7 @@ test('merge finds new jobs and remembers seen ones', () => {
 
 test('email escapes job text', () => {
   const job = { title: '<img src=x onerror=alert(1)>', company: 'A & B', location: '', url: 'https://x.com/"onmouseover=1', source: 'indeed' };
-  const { html, subject } = buildEmail({ newJobs: [job], totalActive: 1, siteUrl: 'javascript:bad', failedSources: [], cfg: { email: {} }, now });
+  const { html, subject } = buildEmail({ newJobs: [job], totalActive: 1, appUrl: 'javascript:bad', failedSources: [], cfg: { email: {} }, now });
   assert.ok(!html.includes('<img src=x'));
   assert.ok(html.includes('&lt;img'));
   assert.ok(html.includes('A &amp; B'));

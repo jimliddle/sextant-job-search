@@ -1,12 +1,14 @@
 #!/usr/bin/env node
-// Sextant automation: run the saved search, update the dashboard data, email new jobs.
+// Sextant email alerts: run the saved search and email jobs that haven't been sent before.
+//
+// Nothing about the jobs is stored in the repository. Between runs the kit keeps only
+// state/seen.json, a list of opaque job keys and dates, in the GitHub Actions cache.
 //
 // Secrets (GitHub Actions → Settings → Secrets and variables → Actions):
-//   APIFY_TOKEN       LinkedIn, and Indeed when indeed.provider = "apify"
+//   APIFY_TOKEN       Apify (Indeed, LinkedIn and Google Jobs, depending on the plan)
 //   HASDATA_API_KEY   Indeed when indeed.provider = "hasdata"
 //   APOLLO_API_KEY    LinkedIn when linkedin.provider = "apollo"
 //   RESEND_API_KEY, EMAIL_TO, EMAIL_FROM
-// Variables: SITE_URL (optional, linked from the email)
 // Local testing: MOCK=1 uses test/fixtures and never sends email; DRY_RUN=1 skips sending.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -19,7 +21,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
 const P = {
   config: join(ROOT, env.CONFIG_PATH || 'config/search.json'),
-  site: join(ROOT, 'site/data/jobs.json'),
   seen: join(ROOT, 'state/seen.json'),
   fixtures: join(ROOT, 'test/fixtures'),
   preview: join(ROOT, 'out/email-preview.html'),
@@ -36,10 +37,6 @@ async function readJson(path, fallback) {
     throw new Error(`Could not read ${path}: ${e.message}`);
   }
 }
-async function writeJson(path, data) {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(data, null, 1) + '\n');
-}
 
 async function main() {
   const now = new Date();
@@ -52,44 +49,43 @@ async function main() {
     ? { indeedApify: fixture('indeed-apify'), indeedHasData: fixture('indeed-hasdata'), linkedin: fixture('linkedin-apify'), linkedinApollo: fixture('linkedin-apollo'), google: fixture('google-apify') }
     : undefined;
 
-  const prevSite = await readJson(P.site, { jobs: [] });
   const seen = await readJson(P.seen, {});
-  log(`Searching ${spec.searches.length} search(es)${MOCK ? ' [MOCK]' : ''}`);
+  log(`Searching ${spec.searches.length} search(es)${MOCK ? ' [MOCK]' : ''}; ${Object.keys(seen).length} jobs already sent`);
 
   const result = await runSearch(
     spec,
     { apify: env.APIFY_TOKEN, hasdata: env.HASDATA_API_KEY, apollo: env.APOLLO_API_KEY },
-    { jobs: prevSite.jobs, seen },
+    { jobs: [], seen },
     { now, fetchers, log, retention: cfg.retention }
   );
   for (const s of result.sources) log(`${s.ok ? '✓' : '✗'} ${s.source}${s.error ? `: ${s.error}` : ''}`);
 
   const { jobs, newJobs } = result;
-  const totalActive = jobs.filter((j) => j.active).length;
   const failed = result.sources.filter((s) => !s.ok).map((s) => s.source);
-  log(`${newJobs.length} new, ${totalActive} open, ${jobs.length} on the dashboard`);
-
-  await writeJson(P.site, { generatedAt: result.runAt, sources: result.sources.map(({ source, ok }) => ({ source, ok })), jobs });
-  await writeJson(P.seen, result.seen);
+  log(`${jobs.length} jobs found, ${newJobs.length} not sent before`);
 
   const email = cfg.email || {};
   if (email.enabled !== false && (newJobs.length || email.sendWhenNoNewJobs)) {
-    const msg = buildEmail({ newJobs, totalActive, siteUrl: env.SITE_URL, failedSources: failed, cfg: { email }, now });
+    const msg = buildEmail({ newJobs, totalActive: jobs.length, appUrl: email.appUrl, failedSources: failed, cfg: { email }, now });
     if (DRY_RUN) {
       await mkdir(dirname(P.preview), { recursive: true });
       await writeFile(P.preview, msg.html);
       log(`Email not sent (dry run). Preview: ${P.preview}`);
     } else {
       await sendWithResend(msg, { apiKey: env.RESEND_API_KEY, from: env.EMAIL_FROM, to: env.EMAIL_TO });
-      log(`Emailed ${newJobs.length} new job(s)`);
+      log(`Emailed ${newJobs.length} job(s)`);
     }
   } else {
     log('No email this run');
   }
 
+  // Save the seen record only after the email has gone, so a failed send is retried next time.
+  await mkdir(dirname(P.seen), { recursive: true });
+  await writeFile(P.seen, JSON.stringify(result.seen) + '\n');
+
   if (failed.length && env.GITHUB_ACTIONS) console.log(`::warning::Sextant could not reach: ${failed.join(', ')}`);
   if (env.GITHUB_STEP_SUMMARY) {
-    const lines = ['### Sextant run', `- New jobs: **${newJobs.length}**`, `- Open jobs: ${totalActive}`,
+    const lines = ['### Sextant run', `- Jobs found: ${jobs.length}`, `- Emailed: **${newJobs.length}**`,
       ...result.sources.map((s) => `- ${s.source}: ${s.ok ? 'ok' : `failed (${s.error})`}`)];
     await writeFile(env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n', { flag: 'a' });
   }

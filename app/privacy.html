@@ -21,7 +21,7 @@
   </header>
   <main class="view prose">
     <h1>How Sextant handles your data</h1>
-    <p class="lede">Sextant has no server and no accounts. Your browser downloads its files and runs them, and that's all the site does.</p>
+    <p class="lede">Sextant has no server and no accounts. Your browser downloads its files and runs them, and that's all the site does. The site itself never stores or republishes job listings; anything kept stays in your own browser.</p>
 
     <h2>What stays on your device</h2>
     <p>Your API keys, search plan and results are kept in this browser, on this device. When you set Sextant up you choose how much it keeps, and you can change that at any time from the button at the top of the page.</p>
@@ -35,17 +35,20 @@
     <p>PDF and CSV exports are created on your device and saved wherever you choose. They aren't uploaded anywhere.</p>
 
     <h2>Who your browser talks to</h2>
-    <p>When you search, your browser sends the request straight to the services you've chosen, using your own keys: Apify (<code>api.apify.com</code>, which also runs Google Jobs searches), HasData (<code>mcp.hasdata.com</code>) and Apollo.io (<code>api.apollo.io</code>). Their privacy policies cover those requests. The page blocks every other connection, so there are no analytics, trackers, or fonts and scripts from other sites.</p>
+    <p>When you search, your browser sends the request straight to the services you've chosen, using your own keys and accounts: Apify (<code>api.apify.com</code>, which runs the Indeed, LinkedIn and Google Jobs searches), HasData (<code>mcp.hasdata.com</code>) and Apollo.io (<code>api.apollo.io</code>). Their privacy policies cover those requests. The page blocks every other connection, so there are no analytics, trackers, or fonts and scripts from other sites.</p>
     <p>Like any website, the host can see that your browser loaded the page. Nothing you type into Sextant is sent to it.</p>
 
     <h2>Email alerts</h2>
     <p>Email alerts don't work if you use this site. You will need to set them up on your own GitHub account: download the email alerts kit from the Email alerts section of the app (or take the <code>kit</code> folder from the <a href="https://github.com/jimliddle/sextant-job-search" target="_blank" rel="noopener noreferrer">GitHub repo</a>) and follow its instructions. Once you have done that, your keys and email address are stored in your GitHub account and never pass through Sextant.</p>
+    <p>The kit stores no job data. Results go only to your inbox. Between runs it keeps just a list of jobs it has already sent, as opaque IDs, in GitHub's temporary Actions cache rather than in your repository, so nothing about the jobs is saved or published there.</p>
 
     <h2>What Sextant can't protect against</h2>
     <p>Anyone using your browser while Sextant is unlocked can see what it shows. So can browser extensions that have permission to read every page. Someone who copies your browser's files could try to guess your passphrase, and a long one makes that impractical.</p>
 
-    <h2>LinkedIn, Indeed and Google Jobs</h2>
-    <p>Results come from third-party services that read public job listings or, with Apollo.io, company job postings. LinkedIn's and Google's terms of service prohibit scraping, so using Sextant for LinkedIn or Google Jobs is at your own risk.</p>
+    <h2>Where the results come from</h2>
+    <p>Apify and HasData are third-party services that collect public job listings from Indeed, LinkedIn and Google Jobs automatically. This is known as scraping. They read public pages without logging in, using your own account with them. LinkedIn's and Google's terms of service prohibit scraping, so using Sextant for LinkedIn or Google Jobs is at your own risk.</p>
+    <p>Apollo.io works differently: it supplies job postings from its own company data through its official API, so searching with it isn't scraping.</p>
+    <p>Sextant doesn't collect anything itself. It sends your searches to the services you choose and shows you what they return.</p>
 
     <p><a href="./">Back to Sextant</a> or read <a href="about.html">how Sextant came about</a>.</p>
   </main>

@@ -246,6 +246,9 @@ with sync_playwright() as p:
     check(cfg["searches"][0]["keywords"] == "Senior Software Engineer" and cfg["indeed"]["domain"] == "uk.indeed.com", "kit carries the search plan")
     check(all(TOKEN not in z.read(nm).decode("latin1") and "hd_key" not in z.read(nm).decode("latin1") for nm in names), "kit contains no keys")
     check("sextant-email-alerts/scripts/lib/core/pipeline.js" in names, "kit includes shared core")
+    wf = z.read("sextant-email-alerts/.github/workflows/sextant.yml").decode()
+    check(not any("/site/" in nm or nm.endswith("netlify.toml") or "/state/" in nm for nm in names), "kit has no results page or stored state")
+    check("contents: read" in wf and "git push" not in wf and "actions/cache/restore@" in wf and "actions/cache/save@" in wf, "kit workflow is read-only and keeps its seen record in the Actions cache")
     page.keyboard.press("Escape")
 
     # Switch to session mode: keys no longer stored
@@ -417,6 +420,7 @@ with sync_playwright() as p:
     ap.goto(URL + "privacy.html")
     body = ap.locator("main").inner_text()
     check("api.apollo.io" in body and "Email alerts don't work if you use this site" in body, "privacy page mentions Apollo and email alerts")
+    check("This is known as scraping" in body and "The kit stores no job data" in body and "never stores or republishes job listings" in body, "privacy page explains scraping and that nothing is stored or republished")
     check(not aerrs, f"no console errors in Apollo flow {aerrs[:3]}")
     actx.close()
 

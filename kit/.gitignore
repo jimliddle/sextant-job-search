@@ -1,5 +1,7 @@
 node_modules/
 out/
+# The "seen jobs" record lives in the GitHub Actions cache, never in the repository.
+state/
 .env
 .env.*
 *.log

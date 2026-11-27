@@ -8,7 +8,7 @@ The plan can be refined by experience level and industry. LinkedIn applies both 
 
 Sextant shows each job once. Listings count as the same job when they share a job link or ID (Google Jobs and Apollo results carry the LinkedIn and Indeed links for the same job), or when the title, company and city match after tidying ("Sr." and "Senior", "Acme Ltd" and "Acme"), which also folds reposts. The main link is the employer's own page where there is one, then LinkedIn, then Indeed, with the rest listed as "also on". Jobs posted by agencies under their own name, or advertised under genuinely different titles, aren't merged, because that would risk hiding real, separate jobs. Jobs found since the person last looked at their results are marked New. Older jobs say when they were first found, and jobs that have been taken down can be shown as no longer listed. Results from a search that finished in a background tab stay marked New until they've actually been on screen, and "Mark all as seen" clears the labels. Each result links to the original posting. The results on screen, with whatever filters are applied, can be saved as a PDF through the browser's print dialog or downloaded as a CSV for a spreadsheet.
 
-The browser can't send email on a schedule. For that, Sextant offers a download: a small GitHub Actions project, pre-filled with the person's search plan, that runs every morning on their own GitHub account and emails new jobs through Resend. It has its own README.
+The browser can't send email on a schedule. For that, Sextant offers a download: a small GitHub Actions project, pre-filled with the person's search plan, that runs every morning on their own GitHub account and emails new jobs through Resend. It stores no job data: results go only to the person's inbox, and the only thing kept between runs is a list of opaque IDs for jobs already sent, held in GitHub's Actions cache rather than the repository. It has its own README.
 
 Once someone has found a job worth applying for, the sidebar points them to [ScreenGuard CV](https://jimliddle.github.io/screenguard-cv/). It checks a CV against a job advert, flags requirements the CV doesn't yet prove, and can tailor the CV without adding anything untrue. It also runs in the browser with the person's own API keys.
 
@@ -82,14 +82,16 @@ Someone using the browser while Sextant is unlocked can see what it shows. So ca
 
 ### The email kit
 
-The kit has no npm dependencies, so a run downloads nothing beyond GitHub's own actions. Those actions are pinned to exact commits. The workflow starts with no permissions; the search job can only write to its own repository, and the dashboard job can only publish Pages. Keys and the email address are GitHub secrets, and the download never contains keys.
+The kit has no npm dependencies, so a run downloads nothing beyond GitHub's own actions, which are pinned to exact commits. The workflow can only read its repository; it never writes to it. Job listings go straight into the email and aren't stored or published anywhere. Between runs the kit keeps only a list of jobs it has already sent, as opaque IDs with dates, in GitHub's Actions cache, which GitHub deletes after 7 days without use. Keys and the email address are GitHub secrets, and the download never contains keys.
+
+### Scraping
+
+Apify and HasData collect public job listings from Indeed, LinkedIn and Google Jobs automatically, which is scraping. They do it logged out, through each person's own account with them. Apollo.io supplies job postings from its own data through its official API. Sextant itself collects nothing: it sends each person's searches to the services they choose and shows the results in their browser, and neither the site nor the email kit stores or republishes listings. The privacy page says this in plain terms, along with the fact that LinkedIn's and Google's terms prohibit scraping.
 
 ## Before you launch
 
 Sextant's MCP client is tested against a server built with the official MCP SDK, but it hasn't been confirmed that HasData's real server accepts requests from a browser. The same goes for Apollo.io, and there are reports of Apollo refusing browser requests. Its company search also appears to need a paid Apollo plan or a free account registered with a work email. If either refuses them, Sextant tells the person to switch that source to Apify. The email kit isn't affected because it runs on a server.
 
-The Apify actors used (`curious_coder/linkedin-jobs-scraper` and `misceres/indeed-scraper`) are maintained by third parties. If one changes the fields it returns, the mapping in `core/normalize.js` needs updating. Each person pays Apify for their own results, and a search that's still running when its tab is closed keeps running, and costing, on Apify.
-
-LinkedIn's and Google's terms of service prohibit scraping. The Apify actors read public job pages without logging in, but anyone using Sextant takes on that risk, and the privacy page says so.
+The Apify actors used (`curious_coder/linkedin-jobs-scraper`, `misceres/indeed-scraper` and `memo23/google-jobs-scraper`) are maintained by third parties. If one changes the fields it returns, the mapping in `core/normalize.js` needs updating. Each person pays Apify for their own results, and a search that's still running when its tab is closed keeps running, and costing, on Apify.
 
 The interface uses Schibsted Grotesk, self-hosted under the SIL Open Font License (`app/fonts/OFL-LICENSE.txt`).

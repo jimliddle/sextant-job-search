@@ -414,10 +414,10 @@
   <dialog id="dlg-kit" aria-labelledby="kit-title">
     <div class="dlg wide">
       <h2 id="kit-title">Email alerts</h2>
-      <p>A browser can't send email on a schedule, so this kit does it from your own GitHub account. Each morning it runs your current search plan, emails you jobs you haven't seen, and can keep a dashboard of results.</p>
+      <p>A browser can't send email on a schedule, so this kit does it from your own GitHub account. Each morning it runs your current search plan and emails you jobs you haven't been sent before. It stores no job data: results go only to your inbox, and each email links back here.</p>
       <ol class="kit-steps">
         <li><strong>Download the kit.</strong> It includes your search plan. Your API keys are not included.</li>
-        <li><strong>Create a GitHub repository</strong> and upload the files. A private repository works.</li>
+        <li><strong>Create a private GitHub repository</strong> and upload the files.</li>
         <li><strong>Add your keys as repository secrets:</strong> <code>RESEND_API_KEY</code>, <code>EMAIL_TO</code> and <code>EMAIL_FROM</code>, plus <code>APIFY_TOKEN</code> if you use Apify, <code>HASDATA_API_KEY</code> if you use HasData, and <code>APOLLO_API_KEY</code> if you use Apollo.io.</li>
         <li><strong>Run the workflow once</strong> from the Actions tab. After that it runs daily.</li>
       </ol>

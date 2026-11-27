@@ -5,6 +5,16 @@ import { makeZip } from './zip.js';
 const ROOT = 'sextant-email-alerts';
 const SAFE_PATH = /^[\w.-]+(\/[\w.-]+)*$/;
 
+/** The address of this Sextant site, for the "Open Sextant" link in each email (https only). */
+function appUrl() {
+  try {
+    const u = new URL('./', location.href);
+    return u.protocol === 'https:' ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function kitConfig(spec) {
   return {
     _readme: 'Your Sextant search plan. Edit it here or download a fresh kit from Sextant. See README.md for every field.',
@@ -15,8 +25,7 @@ export function kitConfig(spec) {
     linkedin: spec.linkedin,
     google: spec.google,
     apify: spec.apify,
-    email: { enabled: true, subjectPrefix: 'Sextant', maxJobsInEmail: 40, sendWhenNoNewJobs: false },
-    retention: { keepOnSiteDays: 14, rememberSeenDays: 180 },
+    email: { enabled: true, subjectPrefix: 'Sextant', maxJobsInEmail: 40, sendWhenNoNewJobs: false, appUrl: appUrl() },
   };
 }
 
