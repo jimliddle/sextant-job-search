@@ -8,7 +8,7 @@ function jobMeta(j) {
   return [j.company, j.location, j.salary, j.postedText || (j.postedAt ? j.postedAt.slice(0, 10) : '')].filter(Boolean);
 }
 
-export function buildEmail({ newJobs, totalActive, appUrl, failedSources, cfg, now }) {
+export function buildEmail({ newJobs, totalActive, appUrl, failedSources, warnings = [], cfg, now }) {
   const max = cfg.email.maxJobsInEmail || 40;
   const shown = newJobs.slice(0, max);
   const extra = newJobs.length - shown.length;
@@ -21,6 +21,9 @@ export function buildEmail({ newJobs, totalActive, appUrl, failedSources, cfg, n
          Couldn't reach: ${esc(failedSources.map((s) => SOURCE_LABEL[s] || s).join(', '))}. Results from that source may be missing. Check the GitHub Actions log.
        </p>`
     : '';
+  const notes = warnings
+    .map((w) => `<p style="background:#fff4e5;border-left:4px solid #f59e0b;padding:10px 12px;margin:0 0 16px;font-size:14px">${esc(w)}</p>`)
+    .join('');
 
   const rows = shown
     .map(
@@ -36,7 +39,7 @@ export function buildEmail({ newJobs, totalActive, appUrl, failedSources, cfg, n
   <div style="max-width:640px;margin:0 auto;background:#fff;border-radius:8px;padding:24px">
     <h1 style="font-size:20px;margin:0 0 4px">${newJobs.length} new job${newJobs.length === 1 ? '' : 's'}</h1>
     <p style="margin:0 0 16px;color:#6b7280;font-size:14px">${totalActive} matching jobs found today, ${esc(date)}</p>
-    ${warn}
+    ${warn}${notes}
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0">${rows || '<tr><td style="color:#6b7280">Nothing new this time.</td></tr>'}</table>
     ${extra > 0 ? `<p style="font-size:14px;color:#374151">…and ${extra} more.</p>` : ''}
     ${safeSite ? `<p style="margin-top:20px"><a href="${esc(safeSite)}" style="background:#142236;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;font-size:14px">Open Sextant</a></p>` : ''}
@@ -45,6 +48,7 @@ export function buildEmail({ newJobs, totalActive, appUrl, failedSources, cfg, n
   const text = [
     `${newJobs.length} new jobs (${date}), ${totalActive} matching jobs found today.`,
     failedSources.length ? `Warning: couldn't reach ${failedSources.join(', ')}.` : '',
+    ...warnings.map((w) => `Note: ${w}`),
     '',
     ...shown.map((j) => `- ${j.title} [${SOURCE_LABEL[j.source] || j.source}]\n  ${jobMeta(j).join(' · ')}\n  ${j.url}`),
     extra > 0 ? `...and ${extra} more.` : '',

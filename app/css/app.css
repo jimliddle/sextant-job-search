@@ -281,6 +281,17 @@ main { outline: none; }
 .sources li[data-state="done"]::before { background: var(--sea); }
 .sources li[data-state="failed"]::before { background: var(--danger); }
 .sources li span { color: var(--ink-2); }
+.keycheck-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 4px 0 10px; }
+.keycheck-row .hint { margin: 0; }
+.keycheck { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; font-size: var(--t-sm); }
+.keycheck li { display: flex; gap: 8px; align-items: baseline; }
+.keycheck li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); transform: translateY(-1px); }
+.keycheck li[data-state="ok"]::before { background: var(--sea); }
+.keycheck li[data-state="bad"]::before { background: var(--danger); }
+.keycheck li[data-state="unknown"]::before { background: var(--brass); }
+.keycheck li[data-state="checking"]::before { background: var(--brass); animation: pulse 1.2s ease-in-out infinite; }
+.keycheck li[data-state="bad"] { color: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .keycheck li::before { animation: none !important; } }
 @keyframes pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .sources li::before { animation: none !important; } }
 

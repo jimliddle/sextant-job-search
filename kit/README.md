@@ -83,7 +83,7 @@ The workflow can only read your repository; it never writes to it. There are no 
 
 The kit doesn't store or publish job listings anywhere. They go straight into the email to the addresses in `EMAIL_TO`. Job titles and descriptions come from scraped pages, so the email escapes them and only uses `https` links.
 
-If Indeed or LinkedIn can't be reached, results from the other are still emailed, and the email says which source failed.
+If Indeed or LinkedIn can't be reached, results from the other are still emailed, and the email says which source failed. The email also says when a source sent back results Sextant couldn't read, which usually means an Apify actor has changed its output, or when a source found nothing at all. The same notes appear as warnings in the GitHub Actions run, with how many results each source sent and how many were read.
 
 ## Trying it locally
 

@@ -10,7 +10,8 @@ import { buildKit, downloadBytes } from './kit.js';
 import { toCsv, exportFilename, describePlan } from './export.js';
 import { isNewSince, daysAgo, foundLabel, lastSeenLabel } from './labels.js';
 import { EXPERIENCE, INDUSTRIES, onlyJuniorLevels, describeRefine } from './core/refine.js';
-import { siteLabel } from './core/normalize.js';
+import { siteLabel, hash } from './core/normalize.js';
+import { checkKeys } from './core/check.js';
 
 const COUNTRIES = [
   ['US', 'United States', 'www.indeed.com'], ['GB', 'United Kingdom', 'uk.indeed.com'], ['CA', 'Canada', 'ca.indeed.com'],
@@ -29,6 +30,7 @@ const MODES = [
 const MODE_LABEL = { none: 'Nothing saved', session: 'Keys forgotten on close', vault: 'Encrypted' };
 const MODE_SHORT = { none: 'Not saved', session: 'Session keys', vault: 'Encrypted' };
 const SOURCE_NAME = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io' };
+const ISSUES_URL = 'https://github.com/jimliddle/sextant-job-search/issues';
 
 const S = new Session();
 const ui = { q: '', src: 'all', newOnly: false, showClosed: false, sort: 'posted' };
@@ -60,6 +62,35 @@ function busy(btn, label) {
     btn.disabled = false;
     btn.textContent = prev;
   };
+}
+
+/* ---------------- Checking keys ---------------- */
+
+const KEY_NAME = { apify: 'Apify', hasdata: 'HasData', apollo: 'Apollo.io' };
+// Remember which keys passed (as a fingerprint, not the key itself), so saving
+// straight after "Check keys" doesn't check again.
+const goodKeys = new Map();
+const keyPrint = (v) => hash(`sextant-key|${v.trim()}`);
+
+/**
+ * Check the named keys and list the results in `list`.
+ * Resolves to the results; a key with ok === false was rejected.
+ */
+async function runKeyCheck(keys, which, list) {
+  const todo = which.filter((k) => goodKeys.get(k) !== keyPrint(keys[k]));
+  const results = {};
+  for (const k of which) if (!todo.includes(k)) results[k] = { ok: true, message: `${KEY_NAME[k]} key works.` };
+  const row = (k, state, text) => h('li', { dataset: { state } }, text);
+  list.hidden = false;
+  list.replaceChildren(...which.map((k) => (results[k] ? row(k, 'ok', results[k].message) : row(k, 'checking', `Checking ${KEY_NAME[k]}…`))));
+  Object.assign(results, await checkKeys(keys, todo));
+  for (const k of which) if (results[k].ok) goodKeys.set(k, keyPrint(keys[k]));
+  list.replaceChildren(...which.map((k) => row(k, results[k].ok ? 'ok' : results[k].ok === false ? 'bad' : 'unknown', results[k].message)));
+  return results;
+}
+
+function setupKeysNeeded(c, keys) {
+  return [(c.apifyIndeed || c.apifyLinkedIn) && 'apify', c.indeed === 'hasdata' && 'hasdata', c.needsApollo && 'apollo'].filter((k) => k && keys[k].trim());
 }
 
 function setError(el, msg) {
@@ -231,6 +262,7 @@ function setupChoices() {
 function updateSetupKeys() {
   const c = setupChoices();
   setError($('#setup-error'), '');
+  $('#setup-keycheck').hidden = true;
   $('#setup-li-provider-field').hidden = !c.linkedin;
   $('#setup-hasdata-field').hidden = c.indeed !== 'hasdata';
   $('#setup-apollo-field').hidden = !c.needsApollo;
@@ -247,6 +279,20 @@ $('#setup-exp').addEventListener('change', () => {
   if (!seniorTouched) $('#setup-senior').checked = onlyJuniorLevels(checkedValues($('#setup-exp')));
 });
 $('#setup-linkedin').addEventListener('change', updateSetupKeys);
+for (const id of ['#setup-apify', '#setup-hasdata', '#setup-apollo']) $(id).addEventListener('input', () => ($('#setup-keycheck').hidden = true));
+$('#setup-check').addEventListener('click', async () => {
+  const c = setupChoices();
+  const keys = { apify: $('#setup-apify').value, hasdata: $('#setup-hasdata').value, apollo: $('#setup-apollo').value };
+  const which = setupKeysNeeded(c, keys);
+  if (!which.length) return setError($('#setup-error'), 'Enter the key for each service you chose, then check them.');
+  setError($('#setup-error'), '');
+  const restore = busy($('#setup-check'), 'Checking…');
+  try {
+    await runKeyCheck(keys, which, $('#setup-keycheck'));
+  } finally {
+    restore();
+  }
+});
 
 async function completeSetup(searchAfter) {
   const err = $('#setup-error');
@@ -275,7 +321,21 @@ async function completeSetup(searchAfter) {
   if (!keywords) return setError(err, 'Add a job title or keywords to search for.');
   setError(err, '');
 
-  const restore = busy(searchAfter ? $('#setup-go') : $('#setup-save'), mode === 'vault' ? 'Encrypting…' : 'Saving…');
+  const btn = searchAfter ? $('#setup-go') : $('#setup-save');
+  const restoreCheck = busy(btn, 'Checking keys…');
+  let checked;
+  try {
+    checked = await runKeyCheck(keys, setupKeysNeeded(c, keys), $('#setup-keycheck'));
+  } finally {
+    restoreCheck();
+  }
+  const rejected = Object.keys(checked).filter((k) => checked[k].ok === false);
+  if (rejected.length) {
+    $('#setup-keycheck').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return setError(err, `${rejected.map((k) => KEY_NAME[k]).join(' and ')} rejected ${rejected.length === 1 ? 'the key' : 'the keys'}. Check the key${rejected.length === 1 ? '' : 's'} in step 2 and try again.`);
+  }
+
+  const restore = busy(btn, mode === 'vault' ? 'Encrypting…' : 'Saving…');
   try {
     await S.setup({
       mode,
@@ -345,6 +405,7 @@ $('#unlock-forgot').addEventListener('click', async () => {
 /** Remove everything the workspace is displaying, including form values. */
 function clearWorkspace() {
   running?.abort();
+  goodKeys.clear();
   for (const d of $$('dialog[open]')) d.close();
   $('#jobs').replaceChildren();
   $('#searches').replaceChildren();
@@ -666,10 +727,10 @@ async function startSearch() {
   }
 }
 
-function showNotice(kind, title, lines = []) {
+function showNotice(kind, title, lines = [], extra = null) {
   const n = $('#notice');
   n.className = `notice${kind === 'error' ? ' error' : ''}`;
-  n.replaceChildren(h('strong', { text: title }), ...lines.map((l) => h('span', { text: l })));
+  n.replaceChildren(h('strong', { text: title }), ...lines.map((l) => h('span', { text: l })), ...(extra ? [h('span', {}, extra)] : []));
   n.hidden = false;
 }
 
@@ -729,8 +790,18 @@ function renderResults() {
   }
 
   const failed = (hist.sources || []).filter((s) => !s.ok);
-  if (failed.length) {
-    showNotice('warn', `The last search couldn’t reach ${failed.map((s) => SOURCE_NAME[s.source]).join(' or ')}`, failed.map((s) => s.error).filter(Boolean));
+  const warned = (hist.sources || []).filter((s) => s.ok && s.warning);
+  if (failed.length || warned.length) {
+    const unreadable = warned.some((s) => /couldn't read|could read only/.test(s.warning));
+    const title = failed.length
+      ? `The last search couldn’t reach ${failed.map((s) => SOURCE_NAME[s.source]).join(' or ')}`
+      : unreadable
+        ? 'Some results couldn’t be read'
+        : `${warned.map((s) => SOURCE_NAME[s.source]).join(' and ')} found no jobs`;
+    const report = unreadable
+      ? [document.createTextNode('If this keeps happening, '), extLink(ISSUES_URL, 'report it on GitHub'), document.createTextNode('.')]
+      : null;
+    showNotice('warn', title, [...failed.map((s) => s.error).filter(Boolean), ...warned.map((s) => s.warning)], report);
   } else {
     $('#notice').hidden = true;
   }
@@ -885,6 +956,7 @@ function openKeys() {
     vault: 'Saved on this device, encrypted with your passphrase.',
     none: 'Kept in this tab’s memory only. Nothing is saved.',
   }[S.mode || 'none'];
+  $('#k-keycheck').hidden = true;
   openDialog('dlg-keys');
   $('#k-apify').focus();
 }
@@ -895,8 +967,26 @@ $('#btn-keys').addEventListener('click', openKeys);
 $('#k-show').addEventListener('change', (e) => setKeyVisibility(e.target.checked));
 $('#dlg-keys').addEventListener('close', () => {
   $('#k-apify').value = $('#k-hasdata').value = $('#k-apollo').value = '';
+  $('#k-keycheck').replaceChildren();
   setKeyVisibility(false);
 });
+$('#k-check').addEventListener('click', async () => {
+  const keys = { apify: $('#k-apify').value, hasdata: $('#k-hasdata').value, apollo: $('#k-apollo').value };
+  const which = ['apify', 'hasdata', 'apollo'].filter((k) => keys[k].trim());
+  const list = $('#k-keycheck');
+  if (!which.length) {
+    list.hidden = false;
+    list.replaceChildren(h('li', { dataset: { state: 'unknown' }, text: 'Enter a key to check it.' }));
+    return;
+  }
+  const restore = busy($('#k-check'), 'Checking…');
+  try {
+    await runKeyCheck(keys, which, list);
+  } finally {
+    restore();
+  }
+});
+for (const id of ['#k-apify', '#k-hasdata', '#k-apollo']) $(id).addEventListener('input', () => ($('#k-keycheck').hidden = true));
 $('#keys-form').addEventListener('submit', (e) => {
   e.preventDefault();
   S.setKeys({ apify: $('#k-apify').value, hasdata: $('#k-hasdata').value, apollo: $('#k-apollo').value });
@@ -907,6 +997,7 @@ $('#keys-form').addEventListener('submit', (e) => {
 });
 $('#k-clear').addEventListener('click', async () => {
   await S.clearKeys();
+  goodKeys.clear();
   $('#dlg-keys').close();
   updateRunHint();
   renderList();

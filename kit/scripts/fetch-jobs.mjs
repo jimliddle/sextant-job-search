@@ -58,15 +58,16 @@ async function main() {
     { jobs: [], seen },
     { now, fetchers, log, retention: cfg.retention }
   );
-  for (const s of result.sources) log(`${s.ok ? '✓' : '✗'} ${s.source}${s.error ? `: ${s.error}` : ''}`);
+  for (const s of result.sources) log(`${s.ok ? '✓' : '✗'} ${s.source}${s.error ? `: ${s.error}` : ` (${s.read} of ${s.raw} results read)`}${s.warning ? `\n  ${s.warning}` : ''}`);
 
   const { jobs, newJobs } = result;
   const failed = result.sources.filter((s) => !s.ok).map((s) => s.source);
+  const warnings = result.sources.filter((s) => s.ok && s.warning).map((s) => s.warning);
   log(`${jobs.length} jobs found, ${newJobs.length} not sent before`);
 
   const email = cfg.email || {};
   if (email.enabled !== false && (newJobs.length || email.sendWhenNoNewJobs)) {
-    const msg = buildEmail({ newJobs, totalActive: jobs.length, appUrl: email.appUrl, failedSources: failed, cfg: { email }, now });
+    const msg = buildEmail({ newJobs, totalActive: jobs.length, appUrl: email.appUrl, failedSources: failed, warnings, cfg: { email }, now });
     if (DRY_RUN) {
       await mkdir(dirname(P.preview), { recursive: true });
       await writeFile(P.preview, msg.html);
@@ -84,9 +85,10 @@ async function main() {
   await writeFile(P.seen, JSON.stringify(result.seen) + '\n');
 
   if (failed.length && env.GITHUB_ACTIONS) console.log(`::warning::Sextant could not reach: ${failed.join(', ')}`);
+  if (env.GITHUB_ACTIONS) for (const w of warnings) console.log(`::warning::${w}`);
   if (env.GITHUB_STEP_SUMMARY) {
     const lines = ['### Sextant run', `- Jobs found: ${jobs.length}`, `- Emailed: **${newJobs.length}**`,
-      ...result.sources.map((s) => `- ${s.source}: ${s.ok ? 'ok' : `failed (${s.error})`}`)];
+      ...result.sources.map((s) => `- ${s.source}: ${s.ok ? `ok, ${s.read} of ${s.raw} results read` : `failed (${s.error})`}${s.warning ? `. ${s.warning}` : ''}`)];
     await writeFile(env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n', { flag: 'a' });
   }
 }

@@ -63,7 +63,7 @@ function cleanHistory(h) {
     viewedThrough: iso(h.viewedThrough),
     sources: (Array.isArray(h.sources) ? h.sources : [])
       .filter((x) => x && SOURCES.has(x.source))
-      .map((x) => ({ source: x.source, ok: x.ok === true, error: txt(x.error, 300) || null })),
+      .map((x) => ({ source: x.source, ok: x.ok === true, error: txt(x.error, 300) || null, warning: txt(x.warning, 400) || null })),
   };
 }
 

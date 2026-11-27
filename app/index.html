@@ -97,6 +97,11 @@
               <input type="password" id="setup-apollo" autocomplete="off" spellcheck="false" maxlength="200">
               <small>Apollo has no job search of its own, so Sextant finds companies hiring for your job title and reads their openings. That uses about 11 Apollo credits per search, and needs a paid Apollo plan or a free account registered with a work email. Apollo may not accept requests from a browser; if it's blocked, switch LinkedIn to Apify. New to Apollo? <a href="https://app.apollo.io/#/signup" target="_blank" rel="noopener noreferrer">Create an account</a>, then <a href="https://docs.apollo.io/docs/create-api-key" target="_blank" rel="noopener noreferrer">create an API key</a> that allows <code>mixed_companies/search</code> and <code>organizations/job_postings</code>.</small>
             </label>
+            <div class="keycheck-row">
+              <button type="button" class="btn small" id="setup-check">Check keys</button>
+              <span class="hint">Free: no searches are run. Keys are also checked when you save.</span>
+            </div>
+            <ul class="keycheck" id="setup-keycheck" role="status" hidden></ul>
           </fieldset>
 
           <fieldset class="step">
@@ -323,6 +328,11 @@
         <small>Needed only if you search LinkedIn with Apollo.io. <a href="https://app.apollo.io/#/signup" target="_blank" rel="noopener noreferrer">Create an account</a> or <a href="https://docs.apollo.io/docs/create-api-key" target="_blank" rel="noopener noreferrer">see how to create a key</a>.</small>
       </label>
       <label class="toggle"><input type="checkbox" id="k-show"><span>Show keys</span></label>
+      <div class="keycheck-row">
+        <button type="button" class="btn small" id="k-check">Check keys</button>
+        <span class="hint">Tests each key you've entered. Free: no searches are run.</span>
+      </div>
+      <ul class="keycheck" id="k-keycheck" role="status" hidden></ul>
       <div class="actions spread">
         <button type="button" class="btn danger" id="k-clear">Clear keys</button>
         <span class="actions">

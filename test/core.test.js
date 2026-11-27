@@ -216,3 +216,60 @@ test('a job folded across sources is not new again when one listing disappears',
   assert.equal(run2.jobs.length, 1, 'no duplicate closed entry');
   assert.equal(run2.jobs[0].firstSeen, run1.jobs[0].firstSeen);
 });
+
+import { checkApify, checkApollo, checkKeys } from '../core/check.js';
+import { sourceWarning } from '../core/pipeline.js';
+
+test('key checks: accepted, rejected, unreachable', async () => {
+  const real = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push([String(url), init.headers]);
+    if (String(url).includes('apify.com/v2/users/me')) {
+      const auth = init.headers.Authorization;
+      return new Response(auth === 'Bearer good' ? '{"data":{"username":"x"}}' : '{}', { status: auth === 'Bearer good' ? 200 : auth === 'Bearer limited' ? 403 : 401 });
+    }
+    if (String(url).includes('apollo.io/api/v1/auth/health')) {
+      if (init.headers['x-api-key'] === 'down') throw new TypeError('Failed to fetch');
+      return new Response(JSON.stringify({ healthy: true, is_logged_in: init.headers['x-api-key'] === 'good' }), { status: 200 });
+    }
+    return new Response('{}', { status: 404 });
+  };
+  try {
+    assert.equal((await checkApify('good')).ok, true);
+    assert.equal((await checkApify('bad')).ok, false);
+    assert.equal((await checkApify('limited')).ok, null, 'a limited token is not blocked');
+    assert.equal((await checkApollo('good')).ok, true);
+    assert.equal((await checkApollo('bad')).ok, false, 'is_logged_in false means rejected');
+    assert.equal((await checkApollo('down')).ok, null, "unreachable isn't treated as rejected");
+    const both = await checkKeys({ apify: ' good ', apollo: 'bad' }, ['apify', 'apollo']);
+    assert.deepEqual([both.apify.ok, both.apollo.ok], [true, false]);
+    assert.ok(calls.every(([u]) => /\/users\/me$|\/auth\/health$/.test(u)), 'only the free endpoints are called');
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('source warnings: unreadable, partly readable, empty, fine', () => {
+  assert.match(sourceWarning('linkedin', 'apify', { raw: 12, read: 0 }), /sent back 12 results, but Sextant couldn't read any.*Apify actor/);
+  assert.match(sourceWarning('indeed', 'hasdata', { raw: 10, read: 3 }), /read only 3 of the 10 results from Indeed via HasData/);
+  assert.match(sourceWarning('linkedin', 'apollo', { raw: 0, read: 0 }), /LinkedIn via Apollo.io found no jobs.*Apollo.io may have stopped/);
+  assert.equal(sourceWarning('indeed', 'apify', { raw: 10, read: 9 }), null);
+  assert.equal(sourceWarning('indeed', 'apify', { raw: 3, read: 1 }), null, 'too few results to judge');
+});
+
+test('pipeline reports how many results each source sent and how many were read', async () => {
+  const spec = sanitizeSpec({ searches: [{ keywords: 'Eng' }] });
+  const res = await runSearch(spec, { apify: 't' }, {}, {
+    now,
+    fetchers: {
+      indeedApify: async () => [{ positionName: 'Eng', company: 'A', url: 'https://www.indeed.com/viewjob?jk=a1' }],
+      // the actor changed its field names: nothing can be read
+      linkedin: async () => Array.from({ length: 5 }, (_, i) => ({ job_name: 'Eng', job_link: `https://www.linkedin.com/jobs/view/90000${i}` })),
+    },
+  });
+  const by = Object.fromEntries(res.sources.map((s) => [s.source, s]));
+  assert.deepEqual([by.indeed.raw, by.indeed.read, by.indeed.warning], [1, 1, null]);
+  assert.deepEqual([by.linkedin.raw, by.linkedin.read], [5, 0]);
+  assert.match(by.linkedin.warning, /couldn't read any/);
+});

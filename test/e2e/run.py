@@ -17,6 +17,7 @@ linkedin.append({"title": '=HYPERLINK("https://evil.test","Apply now")', "compan
                  "link": "https://www.linkedin.com/jobs/view/4099999999", "postedAtRelative": "1 day ago"})
 CORS = {"access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "content-type": "application/json"}
 calls = {"apify": [], "hasdata": []}
+flags = {}
 
 def apify(route):
     req = route.request
@@ -26,11 +27,15 @@ def apify(route):
     calls["apify"].append((req.method, req.url, auth))
     if auth != f"Bearer {TOKEN}":
         return route.fulfill(status=401, headers=CORS, body=json.dumps({"error": {"message": "bad token"}}))
+    if req.url.endswith("/v2/users/me"):
+        return route.fulfill(headers=CORS, body=json.dumps({"data": {"username": "tester"}}))
     if "/runs" in req.url and req.method == "POST":
         calls.setdefault("apify_bodies", []).append((req.url, req.post_data or ""))
         ds = "ds-li" if "linkedin" in req.url else "ds-in"
         return route.fulfill(headers=CORS, body=json.dumps({"data": {"id": "run-" + ds, "status": "SUCCEEDED", "defaultDatasetId": ds}}))
     if "/datasets/ds-li/items" in req.url:
+        if flags.get("li_changed"):  # the actor renamed its fields
+            return route.fulfill(headers=CORS, body=json.dumps([{"job_name": "X", "job_link": f"https://www.linkedin.com/jobs/view/88888{i}"} for i in range(6)]))
         return route.fulfill(headers=CORS, body=json.dumps(linkedin))
     if "/datasets/ds-in/items" in req.url:
         return route.fulfill(headers=CORS, body=json.dumps(indeed))
@@ -67,6 +72,8 @@ def apollo(route):
     calls.setdefault("apollo", []).append((req.method, req.url, req.headers.get("x-api-key")))
     if req.headers.get("x-api-key") != APOLLO_KEY:
         return route.fulfill(status=401, headers=CORS, body=json.dumps({"error": "Invalid access credentials."}))
+    if req.url.endswith("/auth/health"):
+        return route.fulfill(headers=CORS, body=json.dumps({"healthy": True, "is_logged_in": True}))
     if "/mixed_companies/search" in req.url:
         return route.fulfill(headers=CORS, body=json.dumps({"organizations": [{"id": "5e66b6381e05b4008c8331b8", "name": "Octopus Energy"}, {"id": "5e66b6381e05b4008c8331b9", "name": "Example Ltd"}]}))
     if "5e66b6381e05b4008c8331b8/job_postings" in req.url:
@@ -509,6 +516,64 @@ with sync_playwright() as p:
     check("Only the first 10 roles are searched; 2 more are left out." in mp.locator("#run-hint").inner_text(), "run hint warns when roles go over the limit")
     mp.screenshot(path=str(OUT / "22-several-roles.png"))
     mctx.close()
+
+    # Key check: a wrong key stops setup before anything is saved; Check keys reports each key
+    kctx = b.new_context(viewport={"width": 1280, "height": 900})
+    kctx.route("https://api.apify.com/**", apify)
+    kctx.route("https://api.apollo.io/**", apollo)
+    kp = kctx.new_page()
+    kp.goto(URL)
+    kp.fill("#setup-apify", "apify_api_WRONG"); kp.fill("#setup-keywords", "Designer")
+    runs_before = sum(1 for m, u, a in calls["apify"] if "/runs" in u)
+    kp.click("#setup-go")
+    expect(kp.locator("#setup-error")).to_be_visible(timeout=10000)
+    check("Apify rejected the key" in kp.locator("#setup-error").inner_text(), f"wrong Apify token stops setup ({kp.locator('#setup-error').inner_text()})")
+    check(kp.locator("#setup-keycheck li[data-state=bad]").count() == 1 and "rejected this token" in kp.locator("#setup-keycheck").inner_text(), "key check lists the rejected token")
+    check(kp.locator("#view-setup").is_visible() and sum(1 for m, u, a in calls["apify"] if "/runs" in u) == runs_before, "nothing saved and no search run with a bad key")
+    check(idb(kp) == {} or "plain" not in idb(kp), "bad key not saved")
+    kp.fill("#setup-apify", TOKEN)
+    check(kp.locator("#setup-keycheck").is_hidden(), "editing the key hides the old result")
+    kp.click("label:has(input[name=setup-li-provider][value=apollo])")
+    kp.click("label:has(input[name=setup-provider][value=apify])")
+    kp.fill("#setup-apollo", APOLLO_KEY)
+    kp.click("#setup-check")
+    expect(kp.locator("#setup-keycheck li[data-state=ok]")).to_have_count(2, timeout=10000)
+    txt = kp.locator("#setup-keycheck").inner_text()
+    check("Apify token works" in txt and "Apollo.io key works" in txt, f"Check keys shows both keys working ({txt!r})")
+    health = [u for m, u, k in calls.get("apollo", []) if u.endswith("/auth/health")]
+    check(len(health) >= 1 and not any("mixed_companies" in u for m, u, k in calls.get("apollo", [])[-len(health):]), "Apollo check uses only the free health endpoint")
+    n_me = sum(1 for m, u, a in calls["apify"] if u.endswith("/users/me"))
+    kp.click("#setup-save")
+    expect(kp.locator("#view-app")).to_be_visible(timeout=10000)
+    check(sum(1 for m, u, a in calls["apify"] if u.endswith("/users/me")) == n_me, "keys that just passed aren't checked again on save")
+    # Keys dialog has its own check
+    kp.click("#btn-keys")
+    kp.fill("#k-apollo", "wrong")
+    kp.click("#k-check")
+    expect(kp.locator("#k-keycheck li[data-state=bad]")).to_have_count(1, timeout=10000)
+    check("Apollo.io rejected this key" in kp.locator("#k-keycheck").inner_text(), "Keys dialog check flags a wrong Apollo key")
+    kp.screenshot(path=str(OUT / "23-key-check.png"))
+    kctx.close()
+
+    # A source whose results can't be read gets a clear warning
+    flags["li_changed"] = True
+    wctx = b.new_context(viewport={"width": 1280, "height": 900})
+    wctx.route("https://api.apify.com/**", apify)
+    wp = wctx.new_page()
+    wp.goto(URL)
+    wp.fill("#setup-apify", TOKEN); wp.fill("#setup-keywords", "Designer")
+    wp.click("#setup-go")
+    expect(wp.locator("#jobs .job").first).to_be_visible(timeout=15000)
+    expect(wp.locator("#notice")).to_be_visible()
+    nt = wp.locator("#notice").inner_text()
+    check("Some results couldn’t be read" in nt and "LinkedIn via Apify sent back 6 results, but Sextant couldn't read any of them" in nt, f"unreadable LinkedIn results flagged ({nt!r})")
+    check(wp.locator("#notice a").get_attribute("href") == "https://github.com/jimliddle/sextant-job-search/issues", "warning links to GitHub issues")
+    wp.reload()
+    expect(wp.locator("#notice")).to_be_visible(timeout=10000)
+    check("couldn't read any" in wp.locator("#notice").inner_text(), "warning still shown after reload")
+    wp.screenshot(path=str(OUT / "24-unreadable-warning.png"))
+    wctx.close()
+    flags["li_changed"] = False
 
     # Framed: the app must stay hidden
     f = b.new_context()
