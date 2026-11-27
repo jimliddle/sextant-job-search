@@ -22,7 +22,8 @@ const MAX_JOBS = 3000;
 const MAX_SEEN = 20000;
 const txt = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
-const SOURCES = new Set(['indeed', 'linkedin', 'apollo']);
+const SOURCES = new Set(['indeed', 'linkedin', 'apollo', 'google']);
+const ALSO_SOURCES = new Set([...SOURCES, 'web']);
 
 /** Rebuild a stored job field by field, so corrupted or tampered data can't break the page. */
 function cleanJob(j) {
@@ -40,8 +41,9 @@ function cleanJob(j) {
     salary: txt(j.salary, 100),
     tags: Array.isArray(j.tags) ? j.tags.filter((t) => typeof t === 'string').slice(0, 6).map((t) => t.slice(0, 40)) : [],
     alsoOn: Array.isArray(j.alsoOn)
-      ? j.alsoOn.filter((a) => a && SOURCES.has(a.source) && typeof a.url === 'string').slice(0, 2).map((a) => ({ source: a.source, url: a.url.slice(0, 600) }))
+      ? j.alsoOn.filter((a) => a && ALSO_SOURCES.has(a.source) && typeof a.url === 'string').slice(0, 5).map((a) => ({ source: a.source, url: a.url.slice(0, 600) }))
       : [],
+    altKeys: Array.isArray(j.altKeys) ? j.altKeys.filter((k) => typeof k === 'string').slice(0, 20).map((k) => k.slice(0, 40)) : [],
     firstSeen: iso(j.firstSeen),
     lastSeen: iso(j.lastSeen),
     active: j.active === true,

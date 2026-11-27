@@ -15,7 +15,7 @@ export function merge(current, prevSite, seen, opts) {
   const prevByKey = new Map((prevSite?.jobs || []).map((j) => [j.key, j]));
   // A job listed on both sites is shown once; remember the other listing's key too,
   // so it isn't reported as new if it later turns up on its own.
-  const aliasKeys = (j) => [j.key, ...(j.alsoOn || []).map((a) => hash(a.url))];
+  const aliasKeys = (j) => [...new Set([j.key, ...(j.altKeys || []), ...(j.alsoOn || []).map((a) => hash(a.url))])];
   const prevByAlias = new Map();
   for (const p of prevByKey.values()) for (const k of aliasKeys(p)) if (!prevByAlias.has(k)) prevByAlias.set(k, p);
   const nextSeen = { ...(seen || {}) };

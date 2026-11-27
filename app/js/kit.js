@@ -13,6 +13,7 @@ export function kitConfig(spec) {
     filters: spec.filters,
     indeed: spec.indeed,
     linkedin: spec.linkedin,
+    google: spec.google,
     apify: spec.apify,
     email: { enabled: true, subjectPrefix: 'Sextant', maxJobsInEmail: 40, sendWhenNoNewJobs: false },
     retention: { keepOnSiteDays: 14, rememberSeenDays: 180 },

@@ -49,7 +49,7 @@ async function main() {
 
   const fixture = (name) => async () => readJson(join(P.fixtures, `${name}.json`), []);
   const fetchers = MOCK
-    ? { indeedApify: fixture('indeed-apify'), indeedHasData: fixture('indeed-hasdata'), linkedin: fixture('linkedin-apify'), linkedinApollo: fixture('linkedin-apollo') }
+    ? { indeedApify: fixture('indeed-apify'), indeedHasData: fixture('indeed-hasdata'), linkedin: fixture('linkedin-apify'), linkedinApollo: fixture('linkedin-apollo'), google: fixture('google-apify') }
     : undefined;
 
   const prevSite = await readJson(P.site, { jobs: [] });

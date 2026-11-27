@@ -1,9 +1,9 @@
 // One search run, shared by the browser app and the automation kit:
 // fetch from each enabled source, normalize, filter, dedupe, merge with history.
-import { fromHasData, fromApifyIndeed, fromApifyLinkedIn, fromApollo } from './normalize.js';
+import { fromHasData, fromApifyIndeed, fromApifyLinkedIn, fromApollo, fromGoogleJobs } from './normalize.js';
 import { applyFilters, dedupe } from './filters.js';
 import { merge } from './merge.js';
-import { fetchIndeedApify, fetchIndeedHasData, fetchLinkedIn, fetchLinkedInApollo } from './sources.js';
+import { fetchIndeedApify, fetchIndeedHasData, fetchLinkedIn, fetchLinkedInApollo, fetchGoogleJobs } from './sources.js';
 
 /**
  * @param {object} spec      sanitized spec
@@ -36,6 +36,13 @@ export async function runSearch(spec, keys, history, opts = {}) {
       run: apollo
         ? () => (f.linkedinApollo || fetchLinkedInApollo)(spec, keys.apollo, { signal: opts.signal, log: opts.log, now })
         : () => (f.linkedin || fetchLinkedIn)(spec, keys.apify, { signal: opts.signal, log: opts.log }),
+    });
+  }
+  if (spec.google.enabled) {
+    tasks.push({
+      source: 'google',
+      normalize: fromGoogleJobs,
+      run: () => (f.google || fetchGoogleJobs)(spec, keys.apify, { signal: opts.signal, log: opts.log }),
     });
   }
   if (!tasks.length) throw new Error('Turn on at least one source.');
@@ -93,7 +100,7 @@ export async function runSearch(spec, keys, history, opts = {}) {
   return {
     ...merged,
     runAt: now.toISOString(),
-    sources: tasks.map((t) => ({ source: t.source, provider: t.source === 'linkedin' ? spec.linkedin.provider : spec.indeed.provider, ok: !failed.has(t.source), error: errors[t.source] || null })),
+    sources: tasks.map((t) => ({ source: t.source, provider: { linkedin: spec.linkedin.provider, indeed: spec.indeed.provider, google: 'apify' }[t.source], ok: !failed.has(t.source), error: errors[t.source] || null })),
     rawCount: found.length,
   };
 }

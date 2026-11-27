@@ -2,7 +2,7 @@
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const SOURCE_LABEL = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io' };
+const SOURCE_LABEL = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io', google: 'Google Jobs' };
 
 function jobMeta(j) {
   return [j.company, j.location, j.salary, j.postedText || (j.postedAt ? j.postedAt.slice(0, 10) : '')].filter(Boolean);

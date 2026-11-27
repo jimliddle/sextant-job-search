@@ -10,6 +10,7 @@ OUT = pathlib.Path("/tmp/sextant-shots"); OUT.mkdir(exist_ok=True)
 TOKEN = "apify_api_TESTSECRET123"
 linkedin = json.loads((FIX / "linkedin-apify.json").read_text())
 indeed = json.loads((FIX / "indeed-apify.json").read_text())
+google = json.loads((FIX / "google-apify.json").read_text())
 indeed.append({"positionName": '<img src=x onerror="window.__xss=1">Platform Lead', "company": "<b>Evil</b>", "location": "London",
                "url": "https://uk.indeed.com/viewjob?jk=xss000000001", "postedAt": "1 day ago"})
 indeed.append({"positionName": "JS link", "company": "X", "url": "javascript:alert(1)"})
@@ -28,10 +29,12 @@ def apify(route):
         return route.fulfill(status=401, headers=CORS, body=json.dumps({"error": {"message": "bad token"}}))
     if "/runs" in req.url and req.method == "POST":
         calls.setdefault("apify_bodies", []).append((req.url, req.post_data or ""))
-        ds = "ds-li" if "linkedin" in req.url else "ds-in"
+        ds = "ds-go" if "google-jobs" in req.url else "ds-li" if "linkedin" in req.url else "ds-in"
         return route.fulfill(headers=CORS, body=json.dumps({"data": {"id": "run-" + ds, "status": "SUCCEEDED", "defaultDatasetId": ds}}))
     if "/datasets/ds-li/items" in req.url:
         return route.fulfill(headers=CORS, body=json.dumps(linkedin))
+    if "/datasets/ds-go/items" in req.url:
+        return route.fulfill(headers=CORS, body=json.dumps(google))
     if "/datasets/ds-in/items" in req.url:
         return route.fulfill(headers=CORS, body=json.dumps(indeed))
     route.fulfill(status=404, headers=CORS, body="{}")
@@ -466,6 +469,45 @@ with sync_playwright() as p:
     expect(rp.locator("#jobs .job").first).to_be_visible(timeout=15000)
     check(rp.locator(".job.is-new").count() == rp.locator("#jobs .job").count(), "after clearing, the next search treats every job as new")
     rctx.close()
+
+    # Google Jobs: extra listings, duplicates folded, employer page as the main link
+    gctx = b.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    gctx.route("https://api.apify.com/**", apify)
+    gp = gctx.new_page()
+    gp.goto(URL)
+    gp.fill("#setup-apify", TOKEN); gp.fill("#setup-keywords", "Software Engineer"); gp.fill("#setup-location", "London")
+    gp.select_option("#setup-country", "GB")
+    gp.check("#setup-google")
+    check("Indeed, LinkedIn and Google Jobs" in gp.locator("#setup-apify-why").inner_text(), "Apify field explains it covers Google Jobs")
+    before = len(calls.get("apify_bodies", []))
+    gp.click("#setup-go")
+    expect(gp.locator("#jobs .job").first).to_be_visible(timeout=15000)
+    gbodies = [json.loads(b_) for u, b_ in calls["apify_bodies"][before:] if "google-jobs" in u]
+    check(len(gbodies) == 1 and gbodies[0]["keywords"] == ["Software Engineer"] and gbodies[0]["locations"] == ["London"] and gbodies[0]["country"] == "uk" and gbodies[0]["datePosted"] == "month",
+          f"Google Jobs actor gets keywords, location, country and date ({gbodies[:1]})")
+    cards = gp.eval_on_selector_all("#jobs .job", """els => els.map(e => ({ title: e.querySelector('.title').textContent, href: e.querySelector('.title').href,
+        via: e.querySelector('.via').textContent, also: [...e.querySelectorAll('.also a')].map(a => a.textContent) }))""")
+    titles = [c["title"] for c in cards]
+    check(titles.count("Staff Software Engineer") == 1 and titles.count("Senior Software Engineer, Payments") == 1, f"overlapping jobs shown once ({titles})")
+    gc = next(c for c in cards if c["title"] == "Staff Software Engineer")
+    check(gc["href"] == "https://jobs.lever.co/gocardless/0a1b2c" and gc["via"] == "via Google Jobs" and "LinkedIn" in gc["also"] and "Glassdoor" in gc["also"], f"employer page is the main link, other sites listed ({gc})")
+    mz = next(c for c in cards if c["title"] == "Senior Software Engineer, Payments")
+    check(mz["href"].startswith("https://boards.greenhouse.io/monzo/jobs/777") and {"Indeed", "LinkedIn"} <= set(mz["also"]), f"Indeed and LinkedIn listings folded into the employer page ({mz})")
+    wise = next((c for c in cards if c["title"] == "Software Engineer II"), None)
+    check(wise and wise["href"] == "https://wise.jobs/job/software-engineer-ii-london?id=4455", f"careers-page-only job added, tracking removed, job ID kept ({wise})")
+    check("3 Apify runs" in gp.locator("#run-hint").inner_text(), "run hint counts the Google Jobs run")
+    gp.click("label:has(input[name=src][value=google])")
+    check(gp.locator("#jobs .job").count() == 3, "Google filter tab shows Google Jobs results")
+    gp.click("label:has(input[name=src][value=all])")
+    with gp.expect_download() as dl:
+        gp.click("#btn-csv")
+    import csv as _csv
+    rows = list(_csv.reader(io.StringIO(pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig"))))
+    grow = next(r for r in rows if r[0] == "Staff Software Engineer")
+    check(grow[4] == "Google Jobs" and "LinkedIn: https://www.linkedin.com/jobs/view/4098765432" in grow[5] and "Glassdoor:" in grow[5], "CSV lists the other sites a job is on")
+    check(gp.locator("#s-google").is_checked() and gp.input_value("#s-google-max") == "30", "plan shows Google Jobs on")
+    gp.screenshot(path=str(OUT / "21-google-results.png"))
+    gctx.close()
 
     # Framed: the app must stay hidden
     f = b.new_context()

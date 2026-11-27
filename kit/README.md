@@ -30,7 +30,7 @@ Resend will only send from a domain you've verified with them. While you're test
 
    | Secret | Value |
    |---|---|
-   | `APIFY_TOKEN` | Needed if you use Apify. [Get it here](https://console.apify.com/settings/integrations). A token made just for this, with an expiry date, is safest. |
+   | `APIFY_TOKEN` | Needed if you use Apify, including for Google Jobs. [Get it here](https://console.apify.com/settings/integrations). A token made just for this, with an expiry date, is safest. |
    | `HASDATA_API_KEY` | Only needed if you use HasData for Indeed. It's on your [HasData dashboard](https://app.hasdata.com/). |
 | `APOLLO_API_KEY` | Only needed if you use Apollo.io for LinkedIn. [How to create one](https://docs.apollo.io/docs/create-api-key); a scoped key needs `mixed_companies/search` and `organizations/job_postings`. |
    | `RESEND_API_KEY` | Your Resend API key, from the [API keys page](https://resend.com/api-keys) |
@@ -67,6 +67,9 @@ Edit `config/search.json`, or change your plan in Sextant and download the kit a
 | `filters.maxAgeDays` | Ignores postings older than this many days |
 | `indeed.provider` | `"apify"` or `"hasdata"` |
 | `linkedin.provider` | `"apify"` or `"apollo"` |
+| `google.enabled` | `true` to also search Google Jobs through Apify (uses `APIFY_TOKEN`). It covers company careers pages and other job sites; jobs found on more than one site are shown once. |
+| `google.maxResultsPerSearch` | The most Google Jobs results per search |
+| `apify.googleActor` | The Google Jobs actor, `memo23~google-jobs-scraper` by default |
 | `linkedin.apolloCompaniesPerSearch` | With Apollo, how many hiring companies to check per search (each costs a credit) |
 | `indeed.country`, `indeed.domain` | Which Indeed site to search, such as `GB` and `uk.indeed.com` |
 | `indeed.maxResultsPerSearch`, `linkedin.maxResultsPerSearch` | The most results to fetch per search. This also caps what Apify charges. |

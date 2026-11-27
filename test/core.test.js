@@ -39,7 +39,9 @@ test('relative dates parse', () => {
 test('normalizers map each provider', () => {
   const h = fromHasData({ title: 'Eng', company: 'A', location: 'London', url: 'https://uk.indeed.com/viewjob?jk=x1', isoDate: '2026-11-25T00:00:00Z', salary: { min: 1, max: 2, type: 'YEARLY' } }, now);
   assert.equal(h.source, 'indeed');
-  assert.equal(h.salary, '1 – 2 yearly');
+  assert.equal(h.salary, '1 – 2 a year');
+  const g = fromHasData({ title: 'Eng', url: 'https://uk.indeed.com/viewjob?jk=x9', salary: { min: 90000, max: 115000, currency: 'GBP', type: 'YEARLY' } }, now);
+  assert.equal(g.salary, '£90,000 – £115,000 a year');
   const i = fromApifyIndeed({ positionName: 'Eng', company: 'A', url: 'https://uk.indeed.com/viewjob?jk=x2', postedAt: '1 day ago' }, now);
   assert.equal(i.title, 'Eng');
   assert.equal(fromApifyIndeed({ error: 'FOUND_NO_RESULTS' }, now), null);
@@ -63,7 +65,8 @@ test('dedupe folds the same job across sources', () => {
   const c = fromApifyLinkedIn({ title: 'Senior Engineer', companyName: 'Monzo', location: 'Manchester', link: 'https://www.linkedin.com/jobs/view/7654321' }, now);
   const out = dedupe([a, b, a, c]);
   assert.equal(out.length, 2);
-  assert.equal(out[0].alsoOn[0].source, 'linkedin');
+  assert.equal(out[0].source, 'linkedin', 'LinkedIn ranks above Indeed as the main listing');
+  assert.equal(out[0].alsoOn[0].source, 'indeed');
 });
 
 test('merge finds new jobs and remembers seen ones', () => {

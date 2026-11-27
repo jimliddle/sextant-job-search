@@ -41,9 +41,57 @@ export function canonicalUrl(raw) {
     if (jk && /^[a-z0-9]+$/i.test(jk)) return `https://${host}/viewjob?jk=${jk}`;
   }
 
+  // Other sites (company careers pages, applicant tracking systems): keep query
+  // parameters that may identify the job, drop known tracking ones.
   u.hash = '';
+  const keep = [...u.searchParams.entries()]
+    .filter(([k]) => !TRACKING_PARAM.test(k))
+    .sort(([a], [b]) => a.localeCompare(b));
   u.search = '';
+  for (const [k, v] of keep) u.searchParams.append(k, v);
   return u.toString();
+}
+
+const TRACKING_PARAM = /^(utm_|gclid$|fbclid$|msclkid$|gh_src$|src$|source$|ref$|refid$|trackingid$|lever-|iis$|iisn$|campaign|mc_|_hs|hsa_|trk|position$|pagenum$)/i;
+
+/* ---------------- Sites ---------------- */
+
+const BOARDS = [
+  [/(^|\.)linkedin\.com$/, 'LinkedIn', 'linkedin'],
+  [/(^|\.)indeed\./, 'Indeed', 'indeed'],
+  [/(^|\.)glassdoor\./, 'Glassdoor'],
+  [/(^|\.)ziprecruiter\./, 'ZipRecruiter'],
+  [/(^|\.)monster\./, 'Monster'],
+  [/(^|\.)reed\.co\.uk$/, 'Reed'],
+  [/(^|\.)totaljobs\.com$/, 'Totaljobs'],
+  [/(^|\.)cv-library\.co\.uk$/, 'CV-Library'],
+  [/(^|\.)simplyhired\./, 'SimplyHired'],
+  [/(^|\.)adzuna\./, 'Adzuna'],
+  [/(^|\.)jooble\./, 'Jooble'],
+  [/(^|\.)talent\.com$/, 'Talent.com'],
+  [/(^|\.)careerjet\./, 'Careerjet'],
+  [/(^|\.)builtin\.com$/, 'Built In'],
+  [/(^|\.)wellfound\.com$/, 'Wellfound'],
+  [/(^|\.)welcometothejungle\.com$/, 'Welcome to the Jungle'],
+  [/(^|\.)dice\.com$/, 'Dice'],
+  [/(^|\.)google\./, 'Google'],
+  [/(^|\.)bebee\.com$/, 'BeBee'],
+  [/(^|\.)learn4good\.com$/, 'Learn4Good'],
+  [/(^|\.)jobleads\./, 'JobLeads'],
+];
+
+/** Which job board a link points to, or null for an employer's own site / hiring system. */
+export function boardOf(url) {
+  const u = safeHttpsUrl(url);
+  if (!u) return null;
+  const host = u.hostname.toLowerCase();
+  const hit = BOARDS.find(([re]) => re.test(host));
+  return hit ? { name: hit[1], source: hit[2] || 'web' } : null;
+}
+
+/** Short label for where a link goes: "LinkedIn", "Glassdoor", or "company site". */
+export function siteLabel(url) {
+  return boardOf(url)?.name || 'company site';
 }
 
 /** Fast non-cryptographic 53-bit hash (cyrb53). Used only for de-duplication keys. */
@@ -61,10 +109,27 @@ export function hash(str, seed = 0) {
 }
 
 /** Key used to spot the same job listed on both Indeed and LinkedIn. */
+const norm = (s) => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const TITLE_WORDS = { sr: 'senior', snr: 'senior', jr: 'junior', mgr: 'manager', exec: 'executive', eng: 'engineer' };
+const COMPANY_SUFFIX = /\s+(ltd|limited|inc|incorporated|llc|plc|gmbh|corp|corporation|co|company|lp|llp|ag|sa|bv|pty|srl)$/;
+
+export const normTitle = (t) => norm(t).split(' ').map((w) => TITLE_WORDS[w] || w).join(' ');
+export function normCompany(c) {
+  let s = norm(c).replace(/^the\s+/, '');
+  for (let i = 0; i < 3 && COMPANY_SUFFIX.test(s); i++) s = s.replace(COMPANY_SUFFIX, '');
+  return s;
+}
+
+/**
+ * Key for spotting the same job listed twice: same title, company and city after
+ * tidying ("Sr." = "Senior", "Acme Ltd" = "Acme"). Null when the company is
+ * unknown, because title and city alone would merge unrelated jobs.
+ */
 export function crossSourceKey(job) {
-  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const company = normCompany(job.company);
+  if (!company) return null;
   const city = norm((job.location || '').split(',')[0]);
-  return hash(`${norm(job.title)}|${norm(job.company)}|${city}`);
+  return hash(`${normTitle(job.title)}|${company}|${city}`);
 }
 
 /** Parse "3 days ago", "30+ days ago", "Just posted", "Today", "2 weeks ago", or an ISO date. */
@@ -88,15 +153,22 @@ export function parsePostedDate(value, now = new Date()) {
   return new Date(now - n * unit).toISOString();
 }
 
+const CURRENCY = { GBP: '£', USD: '$', EUR: '€', AUD: 'A$', CAD: 'C$', NZD: 'NZ$', INR: '₹', JPY: '¥', SGD: 'S$' };
+const PERIOD = { YEAR: 'a year', YEARLY: 'a year', ANNUAL: 'a year', MONTH: 'a month', MONTHLY: 'a month', WEEK: 'a week', WEEKLY: 'a week', DAY: 'a day', DAILY: 'a day', HOUR: 'an hour', HOURLY: 'an hour' };
+
+/** "£90,000 – £115,000 a year" from a { min, max, currency, type } object, or a cleaned string. */
 function formatSalary(sal) {
   if (!sal) return '';
   if (typeof sal === 'string') return clean(sal, 80);
   if (typeof sal === 'object') {
     const { min, max, type, currency } = sal;
-    const fmt = (n) => (typeof n === 'number' ? n.toLocaleString('en-GB') : clean(n, 20));
-    const range = [min, max].filter((v) => v !== undefined && v !== null).map(fmt).join(' – ');
+    const code = typeof currency === 'string' ? currency.toUpperCase() : '';
+    const sym = CURRENCY[code] || '';
+    const fmt = (n) => (typeof n === 'number' ? `${sym}${n.toLocaleString('en-GB')}` : clean(n, 20));
+    const range = [...new Set([min, max].filter((v) => v !== undefined && v !== null && v !== ''))].map(fmt).join(' – ');
     if (!range) return '';
-    return clean(`${currency ? currency + ' ' : ''}${range}${type ? ' ' + String(type).toLowerCase() : ''}`, 80);
+    const period = PERIOD[String(type || '').toUpperCase()] || (type ? String(type).toLowerCase() : '');
+    return clean(`${!sym && code ? code + ' ' : ''}${range}${period ? ' ' + period : ''}`, 80);
   }
   return '';
 }
@@ -117,6 +189,11 @@ function finish(job) {
     tags: (job.tags || []).map((t) => clean(t, 40)).filter(Boolean).slice(0, 6),
     _text: clean(`${job.title} ${job.description || ''}`, 4000).toLowerCase(),
   };
+  if (job.altUrls?.length) {
+    const alts = [...new Set(job.altUrls.map(canonicalUrl).filter((u) => u && u !== url))];
+    out.altKeys = alts.map(hash).slice(0, 20);
+    out.alsoOn = alts.slice(0, 5).map((u) => ({ source: boardOf(u)?.source || 'web', url: u }));
+  }
   return out;
 }
 
@@ -192,5 +269,45 @@ export function fromApollo(item, now) {
     salary: '',
     tags: [],
     description: '',
+  });
+}
+
+/**
+ * Google Jobs via Apify. Works with memo23/google-jobs-scraper (companyName,
+ * applyLinks[{board,url}], postedDate, postedRaw) and datalume/google-jobs-scraper
+ * (company, applyLinks[{site,url,direct,titleMatch}], postedDate, postedAgo).
+ * The main link is the employer's own page if there is one, then LinkedIn, then Indeed.
+ */
+export function fromGoogleJobs(item, now) {
+  const links = [];
+  for (const l of Array.isArray(item.applyLinks) ? item.applyLinks : []) {
+    if (!l || l.titleMatch === false) continue; // the listing's link points at a different job
+    if (safeHttpsUrl(l.url)) links.push(l.url);
+  }
+  if (safeHttpsUrl(item.applyUrl) && !links.includes(item.applyUrl)) links.unshift(item.applyUrl);
+  if (!links.length) return null;
+  const rank = (u) => {
+    const b = boardOf(u);
+    return !b ? 0 : b.source === 'linkedin' ? 1 : b.source === 'indeed' ? 2 : b.name === 'Google' ? 9 : 3;
+  };
+  const sorted = [...links].sort((a, b) => rank(a) - rank(b));
+  const salary = item.salary && typeof item.salary === 'object'
+    ? { min: item.salary.min, max: item.salary.max, currency: item.salary.currency, type: item.salary.unit || item.salary.period }
+    : item.salaryText || item.salaryRaw || item.salary;
+  const tags = [item.schedule, item.remote ? 'Remote' : null]
+    .concat(Array.isArray(item.employmentTypes) ? item.employmentTypes : [])
+    .filter((t) => typeof t === 'string' && t);
+  return finish({
+    source: 'google',
+    title: item.title,
+    company: item.companyName || item.company,
+    location: item.location,
+    rawUrl: sorted[0],
+    altUrls: sorted.slice(1),
+    postedAt: parsePostedDate(item.postedDate, now) || parsePostedDate(item.postedRaw || item.postedAgo, now),
+    postedText: item.postedRaw || item.postedAgo || '',
+    salary,
+    tags,
+    description: item.description,
   });
 }

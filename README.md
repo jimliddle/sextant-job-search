@@ -2,11 +2,11 @@
 
 Sextant is a job search for Indeed and LinkedIn that runs in the browser. Each person uses their own API keys, and their keys, searches and results are stored on their own device. The site is static files with no server behind it, so whoever hosts it never receives anyone's data.
 
-A person sets up a search plan (job titles, locations, a few filters) and runs it. Sextant asks the services the person has chosen for matching jobs. Indeed can be searched with [Apify](https://console.apify.com/sign-up) or [HasData](https://app.hasdata.com/sign-up)'s Indeed MCP server, and LinkedIn with Apify or [Apollo.io](https://app.apollo.io/#/signup). Apollo has no job search of its own, so Sextant finds companies hiring for the job title and reads their openings, which costs one Apollo credit per company checked. Setup only asks for the keys the chosen services need, and links to where each one is created.
+A person sets up a search plan (job titles, locations, a few filters) and runs it. Sextant asks the services the person has chosen for matching jobs. Indeed can be searched with [Apify](https://console.apify.com/sign-up) or [HasData](https://app.hasdata.com/sign-up)'s Indeed MCP server, LinkedIn with Apify or [Apollo.io](https://app.apollo.io/#/signup), and Google Jobs with Apify. Google Jobs gathers listings from many sites, including company careers pages that never reach Indeed or LinkedIn. Apollo has no job search of its own, so Sextant finds companies hiring for the job title and reads their openings, which costs one Apollo credit per company checked. Setup only asks for the keys the chosen services need, and links to where each one is created.
 
 The plan can be refined by experience level and industry. LinkedIn applies both itself through its own search filters, Apollo.io filters companies by industry, and Indeed, which has no industry filter, gets the industry's words added to its search, for example `Account Executive (software OR SaaS)`. A "Leave out senior titles" option drops titles like Senior, Lead and Director from every source.
 
-Sextant merges the two sites' results and drops duplicates. Jobs found since the person last looked at their results are marked New. Older jobs say when they were first found, and jobs that have been taken down can be shown as no longer listed. Results from a search that finished in a background tab stay marked New until they've actually been on screen, and "Mark all as seen" clears the labels. Each result links to the original posting. The results on screen, with whatever filters are applied, can be saved as a PDF through the browser's print dialog or downloaded as a CSV for a spreadsheet.
+Sextant shows each job once. Listings count as the same job when they share a job link or ID (Google Jobs and Apollo results carry the LinkedIn and Indeed links for the same job), or when the title, company and city match after tidying ("Sr." and "Senior", "Acme Ltd" and "Acme"), which also folds reposts. The main link is the employer's own page where there is one, then LinkedIn, then Indeed, with the rest listed as "also on". Jobs posted by agencies under their own name, or advertised under genuinely different titles, aren't merged, because that would risk hiding real, separate jobs. Jobs found since the person last looked at their results are marked New. Older jobs say when they were first found, and jobs that have been taken down can be shown as no longer listed. Results from a search that finished in a background tab stay marked New until they've actually been on screen, and "Mark all as seen" clears the labels. Each result links to the original posting. The results on screen, with whatever filters are applied, can be saved as a PDF through the browser's print dialog or downloaded as a CSV for a spreadsheet.
 
 The browser can't send email on a schedule. For that, Sextant offers a download: a small GitHub Actions project, pre-filled with the person's search plan, that runs every morning on their own GitHub account and emails new jobs through Resend. It has its own README.
 
@@ -40,7 +40,7 @@ python3 test/e2e/run.py    # browser test; needs npm run serve, Playwright and C
 | Folder | Contents |
 |---|---|
 | `app` | The website: the app, the privacy and "how it came about" pages, styles, scripts and the self-hosted font |
-| `core` | Code shared by the app and the kit: search plan rules, the Apify and HasData clients, a small MCP client, and the merging and "what's new" logic |
+| `core` | Code shared by the app and the kit: search plan rules, experience and industry mappings, the Apify, HasData and Apollo clients, a small MCP client, duplicate detection, and the "what's new" logic |
 | `kit` | The email alerts project people download |
 | `test` | Unit tests, an MCP test against a server built with the official SDK, and the browser test |
 
@@ -90,6 +90,6 @@ Sextant's MCP client is tested against a server built with the official MCP SDK,
 
 The Apify actors used (`curious_coder/linkedin-jobs-scraper` and `misceres/indeed-scraper`) are maintained by third parties. If one changes the fields it returns, the mapping in `core/normalize.js` needs updating. Each person pays Apify for their own results, and a search that's still running when its tab is closed keeps running, and costing, on Apify.
 
-LinkedIn's terms of service prohibit scraping. The Apify actors read public job pages without logging in, but anyone using Sextant takes on that risk, and the privacy page says so.
+LinkedIn's and Google's terms of service prohibit scraping. The Apify actors read public job pages without logging in, but anyone using Sextant takes on that risk, and the privacy page says so.
 
 The interface uses Schibsted Grotesk, self-hosted under the SIL Open Font License (`app/fonts/OFL-LICENSE.txt`).

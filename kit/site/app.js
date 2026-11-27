@@ -9,7 +9,16 @@
     stats: $('stats'), notice: $('notice'), list: $('jobs'), empty: $('empty'), count: $('count'),
     q: $('q'), newOnly: $('newOnly'), showClosed: $('showClosed'), sort: $('sort'), controls: $('controls'),
   };
-  const SOURCE = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io' };
+  const SOURCE = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io', google: 'Google Jobs' };
+  const BOARDS = [[/(^|\.)linkedin\.com$/, 'LinkedIn'], [/(^|\.)indeed\./, 'Indeed'], [/(^|\.)glassdoor\./, 'Glassdoor'], [/(^|\.)ziprecruiter\./, 'ZipRecruiter'], [/(^|\.)reed\.co\.uk$/, 'Reed'], [/(^|\.)totaljobs\.com$/, 'Totaljobs'], [/(^|\.)monster\./, 'Monster']];
+  const siteLabel = (url) => {
+    try {
+      const host = new URL(url).hostname.toLowerCase();
+      return (BOARDS.find(([re]) => re.test(host)) || [null, 'company site'])[1];
+    } catch {
+      return 'company site';
+    }
+  };
   const NEW_WINDOW_MS = 26 * 3600e3; // "new" = found in the latest daily run
   const PREFS_KEY = 'sextant.dash.v1';
 
@@ -126,7 +135,7 @@
       const au = safeUrl(a.url);
       if (!au) continue;
       const also = el('span', 'also', 'Also on ');
-      const link = el('a', '', SOURCE[a.source] || a.source);
+      const link = el('a', '', siteLabel(au));
       link.href = au;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
