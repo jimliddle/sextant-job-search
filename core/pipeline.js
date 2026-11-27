@@ -83,7 +83,7 @@ export async function runSearch(spec, keys, history, opts = {}) {
     throw err;
   }
 
-  const unique = dedupe(applyFilters(found, spec.filters, now));
+  const unique = dedupe(applyFilters(found, spec.filters, now, spec.refine));
   const merged = merge(unique, { jobs: history?.jobs || [] }, history?.seen || {}, {
     now,
     keepOnSiteDays: opts.retention?.keepOnSiteDays ?? 14,

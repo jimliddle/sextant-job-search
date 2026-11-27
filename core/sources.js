@@ -1,6 +1,7 @@
 // Fetching from Apify (Indeed + LinkedIn actors) and HasData (Indeed MCP).
 // Works in browsers and Node 20+. Every function accepts an AbortSignal.
 import { McpHttpClient, toolJson } from './mcp.js';
+import { linkedinFilters, apolloIndustries, indeedQuery, defaultRefine } from './refine.js';
 
 const APIFY = 'https://api.apify.com/v2';
 export const HASDATA_MCP_URL = 'https://mcp.hasdata.com/mcp?apis=indeed';
@@ -68,13 +69,14 @@ export async function runActor(actorId, input, token, { maxMinutes = 10, maxItem
   return Array.isArray(items) ? items : [];
 }
 
-export function linkedInSearchUrl(search, li) {
+export function linkedInSearchUrl(search, li, refine = defaultRefine()) {
   const u = new URL('https://www.linkedin.com/jobs/search/');
   u.searchParams.set('keywords', search.keywords);
   const remote = /^remote$/i.test(search.location || '');
   if (search.location && !remote) u.searchParams.set('location', search.location);
   if (li.postedWithinDays) u.searchParams.set('f_TPR', `r${Math.round(li.postedWithinDays * 86400)}`);
   if (li.remoteOnly || remote) u.searchParams.set('f_WT', '2');
+  for (const [k, v] of Object.entries(linkedinFilters(refine))) u.searchParams.set(k, v);
   u.searchParams.set('sortBy', 'DD');
   return u.toString();
 }
@@ -84,7 +86,7 @@ export async function fetchLinkedIn(spec, token, { signal, log = () => {} } = {}
   const all = [];
   for (const search of spec.searches) {
     const input = {
-      urls: [linkedInSearchUrl(search, li)],
+      urls: [linkedInSearchUrl(search, li, spec.refine)],
       count: li.maxResultsPerSearch,
       scrapeCompany: false,
       ...spec.apify.linkedinInputOverrides,
@@ -105,7 +107,7 @@ export async function fetchIndeedApify(spec, token, { signal, log = () => {} } =
   const all = [];
   for (const search of spec.searches) {
     const input = {
-      position: search.keywords,
+      position: indeedQuery(search.keywords, spec.refine),
       location: search.location,
       country: ind.country,
       maxItems: ind.maxResultsPerSearch,
@@ -151,7 +153,7 @@ export async function fetchIndeedHasData(spec, apiKey, { signal, log = () => {},
       let start = 0;
       let got = 0;
       for (let page = 0; page < spec.indeed.pagesPerSearch; page++) {
-        const args = { keyword: search.keywords, location: search.location || '', sort: spec.indeed.sort };
+        const args = { keyword: indeedQuery(search.keywords, spec.refine), location: search.location || '', sort: spec.indeed.sort };
         if (spec.indeed.domain) args.domain = spec.indeed.domain;
         if (start) args.start = start;
         const data = toolJson(await client.callTool(tool.name, args));
@@ -242,6 +244,7 @@ export async function fetchLinkedInApollo(spec, apiKey, { signal, log = () => {}
     const remote = /^remote$/i.test(search.location || '');
     if (search.location && !remote) q.append('organization_job_locations[]', search.location);
     q.append('organization_job_posted_at_range[min]', since);
+    for (const name of apolloIndustries(spec.refine || defaultRefine())) q.append('organization_industries[]', name);
     q.append('per_page', String(li.apolloCompaniesPerSearch));
     q.append('page', '1');
     const found = await apolloFetch(`/mixed_companies/search?${q}`, apiKey, { method: 'POST', body: '{}' }, signal);

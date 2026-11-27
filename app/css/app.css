@@ -210,6 +210,16 @@ main { outline: none; }
 .step-intro { margin: 0 0 14px; font-size: var(--t-sm); }
 .setup-linkedin { margin: 0 0 16px; }
 .source-note { margin: -4px 0 10px 24px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-check { cursor: pointer; }
+.chip-check input { position: absolute; opacity: 0; pointer-events: none; }
+.chip-check span { display: inline-block; padding: 5px 11px; border: 1px solid var(--rule-strong); border-radius: 999px; font-size: var(--t-sm); color: var(--ink-2); background: var(--paper); user-select: none; }
+.chip-check:hover span { border-color: var(--ink-3); color: var(--ink); }
+.chip-check input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.chip-check input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.plan .chip-check span { padding: 4px 9px; font-size: var(--t-xs); }
+.setup-senior { margin: 0 0 8px; }
+.refine-note { margin-top: 8px; }
 .passfields { margin-top: 14px; padding: 16px; background: var(--well); border-radius: 8px; }
 .setup .actions { justify-content: flex-start; padding-top: 12px; border-top: 1px solid var(--rule-strong); margin-top: 10px; }
 
@@ -377,7 +387,7 @@ dialog:has(.dlg.narrow) { width: min(420px, calc(100vw - 32px)); }
   }
   html, body { background: #fff !important; }
   body { font-size: 10.5pt; line-height: 1.4; }
-  .bar, .plan, .toolbar, .runstate, .notice, .export, .empty, .site-foot, .toasts, .skip, dialog,
+  .bar, .plan, .toolbar, .runstate, .notice, .export, #btn-clear-results, .empty, .site-foot, .toasts, .skip, dialog,
   #view-setup, #view-locked, #view-stale, #view-loading { display: none !important; }
   .view { padding: 0; max-width: none; }
   .workspace { display: block; }

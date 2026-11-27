@@ -109,9 +109,19 @@
                 <input type="text" id="setup-location" maxlength="120" placeholder="City, country, or Remote" autocomplete="off">
               </label>
             </div>
-            <label class="field narrow"><span>Indeed country</span>
-              <select id="setup-country"></select>
-            </label>
+            <div class="field"><span id="setup-exp-label">Experience level <em class="opt">optional, pick any</em></span>
+              <div class="chips" id="setup-exp" role="group" aria-labelledby="setup-exp-label"></div>
+            </div>
+            <div class="row2">
+              <label class="field"><span>Industry <em class="opt">optional</em></span>
+                <select id="setup-industry"></select>
+              </label>
+              <label class="field"><span>Indeed country</span>
+                <select id="setup-country"></select>
+              </label>
+            </div>
+            <label class="toggle setup-senior"><input type="checkbox" id="setup-senior"><span>Leave out senior titles (Senior, Lead, Director and similar)</span></label>
+            <p class="hint">LinkedIn applies experience level and industry itself. Apollo.io applies the industry. Indeed has no industry filter, so the industry's words are added to its search.</p>
           </fieldset>
 
           <p class="form-error" id="setup-error" role="alert" hidden></p>
@@ -155,6 +165,18 @@
 
             <div class="searches" id="searches"></div>
             <button type="button" class="link" id="add-search">Add another search</button>
+
+            <details class="group" open>
+              <summary>Refine</summary>
+              <div class="field"><span id="r-exp-label">Experience level</span>
+                <div class="chips" id="r-exp" role="group" aria-labelledby="r-exp-label"></div>
+              </div>
+              <div class="field"><span id="r-ind-label">Industry</span>
+                <div class="chips" id="r-ind" role="group" aria-labelledby="r-ind-label"></div>
+              </div>
+              <label class="toggle"><input type="checkbox" id="r-senior"><span>Leave out senior titles</span></label>
+              <p class="hint refine-note" id="refine-note"></p>
+            </details>
 
             <details class="group" open>
               <summary>Filters</summary>
@@ -245,6 +267,7 @@
               <button type="button" class="btn small" id="btn-pdf">Save as PDF</button>
               <button type="button" class="btn small" id="btn-csv">Download CSV</button>
             </div>
+            <button type="button" class="btn small danger" id="btn-clear-results" hidden>Clear results</button>
           </div>
 
           <div class="runstate" id="runstate" hidden>
@@ -327,10 +350,10 @@
       <hr>
       <div class="danger-zone">
         <div>
-          <strong>Clear job history</strong>
-          <p class="muted">Removes saved results. Your search plan and keys stay.</p>
+          <strong>Clear results</strong>
+          <p class="muted">Removes saved results and the record of jobs you've seen. Your search plan and keys stay.</p>
         </div>
-        <button type="button" class="btn" id="btn-clear-history">Clear history</button>
+        <button type="button" class="btn" id="btn-clear-history">Clear results</button>
       </div>
       <div class="danger-zone">
         <div>

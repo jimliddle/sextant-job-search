@@ -9,6 +9,7 @@ import { h, $, $$, extLink } from './dom.js';
 import { buildKit, downloadBytes } from './kit.js';
 import { toCsv, exportFilename, describePlan } from './export.js';
 import { isNewSince, daysAgo, foundLabel, lastSeenLabel } from './labels.js';
+import { EXPERIENCE, INDUSTRIES, onlyJuniorLevels, describeRefine } from './core/refine.js';
 
 const COUNTRIES = [
   ['US', 'United States', 'www.indeed.com'], ['GB', 'United Kingdom', 'uk.indeed.com'], ['CA', 'Canada', 'ca.indeed.com'],
@@ -90,6 +91,16 @@ function shortAge(iso) {
   if (days < 60) return `${Math.floor(days / 7)}w`;
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
+
+/** Pill-style checkboxes for a list of { id, label }. */
+function fillChips(container, items, checked = []) {
+  container.replaceChildren(
+    ...items.map((it) =>
+      h('label', { class: 'chip-check' }, h('input', { type: 'checkbox', value: it.id, checked: checked.includes(it.id) }), h('span', { text: it.label }))
+    )
+  );
+}
+const checkedValues = (container) => $$('input:checked', container).map((i) => i.value);
 
 function fillCountries(select, value) {
   select.replaceChildren(...COUNTRIES.map(([code, name]) => h('option', { value: code, text: name })));
@@ -184,6 +195,10 @@ function initSetup() {
     $('#setup-modes').append(h('p', { class: 'hint', text: "This browser isn't letting Sextant save data (private browsing can do this), so nothing will be kept." }));
   }
   fillCountries($('#setup-country'), 'US');
+  fillChips($('#setup-exp'), EXPERIENCE);
+  $('#setup-industry').replaceChildren(h('option', { value: '', text: 'Any industry' }), ...INDUSTRIES.map((i) => h('option', { value: i.id, text: i.label })));
+  $('#setup-senior').checked = false;
+  seniorTouched = false;
   for (const id of ['#setup-apify', '#setup-hasdata', '#setup-apollo', '#setup-pass1', '#setup-pass2', '#setup-keywords', '#setup-location']) $(id).value = '';
   $('#setup-pass').hidden = true;
   $('input[name="setup-provider"][value="apify"]').checked = true;
@@ -223,6 +238,13 @@ function updateSetupKeys() {
     c.apifyIndeed && c.apifyLinkedIn ? 'Searches Indeed and LinkedIn.' : c.apifyLinkedIn ? 'Searches LinkedIn.' : 'Searches Indeed.';
 }
 for (const r of $$('input[name="setup-provider"], input[name="setup-li-provider"]')) r.addEventListener('change', updateSetupKeys);
+
+// Picking only junior levels ticks "Leave out senior titles", unless the user has set it themselves.
+let seniorTouched = false;
+$('#setup-senior').addEventListener('change', () => (seniorTouched = true));
+$('#setup-exp').addEventListener('change', () => {
+  if (!seniorTouched) $('#setup-senior').checked = onlyJuniorLevels(checkedValues($('#setup-exp')));
+});
 $('#setup-linkedin').addEventListener('change', updateSetupKeys);
 
 async function completeSetup(searchAfter) {
@@ -261,6 +283,11 @@ async function completeSetup(searchAfter) {
       spec: {
         ...S.spec,
         searches: [{ keywords, location: $('#setup-location').value }],
+        refine: {
+          experience: checkedValues($('#setup-exp')),
+          industries: $('#setup-industry').value ? [$('#setup-industry').value] : [],
+          excludeSeniorTitles: $('#setup-senior').checked,
+        },
         indeed: { ...S.spec.indeed, provider, country, domain: DOMAIN[country] },
         linkedin: { ...S.spec.linkedin, enabled: linkedin, provider: c.liProvider },
       },
@@ -325,6 +352,7 @@ function clearWorkspace() {
   $('#summary').replaceChildren();
   $('#print-head').replaceChildren();
   $('#export').hidden = true;
+  $('#btn-clear-results').hidden = true;
   visibleJobs = [];
   baseline = null;
   $('#notice').hidden = true;
@@ -419,6 +447,10 @@ $('#add-search').addEventListener('click', () => {
 
 function fillPlan(spec) {
   renderSearches(spec.searches);
+  fillChips($('#r-exp'), EXPERIENCE, spec.refine.experience);
+  fillChips($('#r-ind'), INDUSTRIES, spec.refine.industries);
+  $('#r-senior').checked = spec.refine.excludeSeniorTitles;
+  updateRefineNote(spec);
   $('#f-exclude').value = spec.filters.excludeTitleWords.join(', ');
   $('#f-companies').value = spec.filters.excludeCompanies.join(', ');
   $('#f-include').value = spec.filters.includeAny.join(', ');
@@ -453,6 +485,11 @@ function readPlan() {
   return sanitizeSpec({
     ...S.spec,
     searches: currentRows(),
+    refine: {
+      experience: checkedValues($('#r-exp')),
+      industries: checkedValues($('#r-ind')),
+      excludeSeniorTitles: $('#r-senior').checked,
+    },
     filters: {
       excludeTitleWords: words($('#f-exclude').value),
       excludeCompanies: words($('#f-companies').value),
@@ -481,7 +518,25 @@ function readPlan() {
 function planChanged() {
   if (S.locked) return;
   S.setSpec(readPlan());
+  updateRefineNote(S.spec);
   updateRunHint();
+}
+
+/** Say how the chosen refinements reach each enabled source. */
+function updateRefineNote(spec) {
+  const r = spec.refine;
+  const note = $('#refine-note');
+  if (!r.experience.length && !r.industries.length && !r.excludeSeniorTitles) {
+    note.textContent = 'Nothing picked: every level and industry is searched.';
+    return;
+  }
+  const parts = [];
+  if (spec.linkedin.enabled && spec.linkedin.provider === 'apify') parts.push('LinkedIn applies experience level and industry itself.');
+  if (spec.linkedin.enabled && spec.linkedin.provider === 'apollo' && r.industries.length) parts.push('Apollo.io applies the industry; it has no experience filter.');
+  if (spec.indeed.enabled && r.industries.length) parts.push('Indeed gets the industry’s words added to its search.');
+  if (spec.indeed.enabled && r.experience.length && !r.excludeSeniorTitles) parts.push('Indeed has no experience filter, so consider leaving out senior titles.');
+  if (r.excludeSeniorTitles) parts.push('Senior titles are removed from every source.');
+  note.textContent = parts.join(' ');
 }
 $('#plan-form').addEventListener('input', planChanged);
 $('#plan-form').addEventListener('change', planChanged);
@@ -733,6 +788,7 @@ function renderList() {
   $('#jobs').replaceChildren(...list.map(jobRow));
   $('#toolbar').hidden = !hist.jobs.length;
   $('#export').hidden = !list.length;
+  $('#btn-clear-results').hidden = !hist.jobs.length;
 
   const empty = $('#empty');
   empty.hidden = list.length > 0;
@@ -777,6 +833,8 @@ function preparePrint() {
     h('dl', {},
       h('dt', { text: 'Searches' }), h('dd', { text: plan.searches.join('; ') }),
       h('dt', { text: 'Sources' }), h('dd', { text: plan.sources }),
+      h('dt', { text: 'Experience' }), h('dd', { text: plan.experience }),
+      h('dt', { text: 'Industry' }), h('dd', { text: plan.industries }),
       h('dt', { text: 'Filters' }), h('dd', { text: plan.filters }),
       h('dt', { text: 'Showing' }), h('dd', { text: `${shown} of ${total} jobs, ${fresh} new since last viewed${view ? `; ${view}` : ''}` }),
       h('dt', { text: 'Last searched' }), h('dd', { text: S.history.runAt ? new Date(S.history.runAt).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' }) : 'Never' }),
@@ -901,14 +959,24 @@ $('#btn-change-pass').addEventListener('click', async () => {
 });
 $('#btn-lock').addEventListener('click', () => S.lock());
 
-$('#btn-clear-history').addEventListener('click', async () => {
-  const ok = await confirmDialog({ title: 'Clear job history?', body: 'Saved results are removed. The next search treats every job as new.', ok: 'Clear history' });
+/** Remove saved results only. The search plan and keys stay. */
+async function clearResults() {
+  const ok = await confirmDialog({
+    title: 'Clear your results?',
+    body: 'Saved jobs and the record of which ones you’ve seen are removed from this device. Your search plan and keys stay. The next search treats every job as new.',
+    ok: 'Clear results',
+  });
   if (!ok) return;
   S.clearHistory();
+  await S.saveNow().catch((e) => toast(`Couldn’t save: ${e.message}`));
   baseline = null;
+  $('#q').value = '';
+  readToolbar();
   renderResults();
-  toast('Job history cleared');
-});
+  toast('Results cleared');
+}
+$('#btn-clear-history').addEventListener('click', clearResults);
+$('#btn-clear-results').addEventListener('click', clearResults);
 
 async function deleteAllData() {
   const ok = await confirmDialog({

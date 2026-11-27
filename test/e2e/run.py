@@ -27,6 +27,7 @@ def apify(route):
     if auth != f"Bearer {TOKEN}":
         return route.fulfill(status=401, headers=CORS, body=json.dumps({"error": {"message": "bad token"}}))
     if "/runs" in req.url and req.method == "POST":
+        calls.setdefault("apify_bodies", []).append((req.url, req.post_data or ""))
         ds = "ds-li" if "linkedin" in req.url else "ds-in"
         return route.fulfill(headers=CORS, body=json.dumps({"data": {"id": "run-" + ds, "status": "SUCCEEDED", "defaultDatasetId": ds}}))
     if "/datasets/ds-li/items" in req.url:
@@ -415,6 +416,56 @@ with sync_playwright() as p:
     check("api.apollo.io" in body and "Email alerts don't work if you use this site" in body, "privacy page mentions Apollo and email alerts")
     check(not aerrs, f"no console errors in Apollo flow {aerrs[:3]}")
     actx.close()
+
+    # Refine: experience level and industry reach each source
+    rctx = b.new_context(viewport={"width": 1280, "height": 900})
+    rctx.route("https://api.apify.com/**", apify)
+    rp = rctx.new_page()
+    rp.goto(URL)
+    rp.fill("#setup-apify", TOKEN); rp.fill("#setup-keywords", "Account Executive"); rp.fill("#setup-location", "London")
+    rp.click("#setup-exp label:has(input[value=entry])")
+    rp.click("#setup-exp label:has(input[value=associate])")
+    check(rp.locator("#setup-senior").is_checked(), "choosing only junior levels ticks 'Leave out senior titles'")
+    rp.select_option("#setup-industry", "software")
+    rp.select_option("#setup-country", "GB")
+    rp.locator("#setup-exp").scroll_into_view_if_needed()
+    rp.screenshot(path=str(OUT / "17-refine-setup.png"))
+    before = len(calls.get("apify_bodies", []))
+    rp.click("#setup-go")
+    expect(rp.locator("#jobs .job").first).to_be_visible(timeout=15000)
+    bodies = calls["apify_bodies"][before:]
+    li_body = next(json.loads(b_) for u, b_ in bodies if "linkedin" in u)
+    in_body = next(json.loads(b_) for u, b_ in bodies if "indeed" in u)
+    li_url = li_body["urls"][0]
+    check("f_E=2%2C3" in li_url and "f_I=4" in li_url, f"LinkedIn search link carries experience and industry ({li_url})")
+    check(in_body["position"] == "Account Executive (software OR SaaS)" and in_body["country"] == "GB", f"Indeed search includes industry words ({in_body['position']})")
+    titles = rp.eval_on_selector_all("#jobs .job .title", "els => els.map(e => e.textContent)")
+    check(titles and not any(t.lower().startswith(("senior", "sr")) or "Lead" in t.split() for t in titles), f"senior titles left out ({titles})")
+    check(set(rp.eval_on_selector_all("#r-exp input:checked", "els => els.map(e => e.value)")) == {"entry", "associate"} and rp.eval_on_selector_all("#r-ind input:checked", "els => els.map(e => e.value)") == ["software"] and rp.locator("#r-senior").is_checked(), "plan shows the chosen refinements")
+    check("LinkedIn applies experience level and industry itself" in rp.locator("#refine-note").inner_text(), "refine note explains per-source handling")
+    rp.click("#r-ind label:has(input[value=it_services])")
+    rp.wait_for_timeout(300)
+    check("information technology" not in rp.locator("#refine-note").inner_text().lower() and rp.locator("#r-ind input[value=it_services]").is_checked(), "plan industry can be changed")
+    rp.evaluate("window.print = () => {}")
+    rp.click("#btn-pdf")
+    ph = rp.locator("#print-head").inner_text()
+    check("Entry level, Associate" in ph and "Software, IT services" in ph and "leaving out senior titles" in ph, "printout lists the refinements")
+    rp.locator("#r-exp").scroll_into_view_if_needed()
+    rp.screenshot(path=str(OUT / "18-refine-plan.png"))
+    # Clear results only: plan and settings stay
+    check(rp.locator("#btn-clear-results").is_visible(), "Clear results button shown when there are results")
+    rp.click("#btn-clear-results")
+    rp.click("#confirm-ok")
+    expect(rp.locator("#empty")).to_be_visible()
+    stored = idb(rp)
+    plain = stored.get("plain", "")
+    check(rp.locator("#jobs .job").count() == 0 and '"jobs":[]' in plain and '"seen":{}' in plain and "Account Executive" in plain, "Clear results removes jobs and seen record but keeps the plan")
+    check(rp.input_value("#searches .kw") == "Account Executive" and rp.locator("#r-ind input[value=software]").is_checked(), "plan still on screen after clearing results")
+    check(not rp.locator("#btn-clear-results").is_visible(), "Clear results hidden once there's nothing to clear")
+    rp.click("#run")
+    expect(rp.locator("#jobs .job").first).to_be_visible(timeout=15000)
+    check(rp.locator(".job.is-new").count() == rp.locator("#jobs .job").count(), "after clearing, the next search treats every job as new")
+    rctx.close()
 
     # Framed: the app must stay hidden
     f = b.new_context()

@@ -58,6 +58,9 @@ Edit `config/search.json`, or change your plan in Sextant and download the kit a
 | Field | What it does |
 |---|---|
 | `searches` | Up to 10 `{ "keywords", "location" }` pairs. Use `"Remote"` as the location for remote jobs. |
+| `refine.experience` | Experience levels: any of `internship`, `entry`, `associate`, `mid_senior`, `director`, `executive`. LinkedIn applies these itself. |
+| `refine.industries` | Industries, such as `software`, `it_services`, `financial`, `health`, `marketing`. LinkedIn and Apollo.io filter by the hiring company's industry; Indeed gets the industry's words added to its search. The full list is in `scripts/lib/core/refine.js`. |
+| `refine.excludeSeniorTitles` | `true` leaves out jobs with Senior, Sr, Lead, Principal, Director, Head of, VP, Chief or Enterprise in the title |
 | `filters.excludeTitleWords` | Skips jobs whose title contains any of these words |
 | `filters.excludeCompanies` | Skips these companies |
 | `filters.includeAny` | If set, keeps only jobs that mention at least one of these words |

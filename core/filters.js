@@ -1,11 +1,12 @@
 // Applies the user's job spec filters and removes duplicates.
 import { crossSourceKey } from './normalize.js';
+import { titleExclusions, defaultRefine } from './refine.js';
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const wordRe = (w) => new RegExp(`\\b${escapeRe(w.toLowerCase())}\\b`, 'i');
 
-export function applyFilters(jobs, filters = {}, now = new Date()) {
-  const exclTitle = (filters.excludeTitleWords || []).filter(Boolean).map(wordRe);
+export function applyFilters(jobs, filters = {}, now = new Date(), refine = defaultRefine()) {
+  const exclTitle = titleExclusions((filters.excludeTitleWords || []).filter(Boolean), refine).map(wordRe);
   const exclCompany = new Set((filters.excludeCompanies || []).map((c) => c.toLowerCase().trim()));
   const includeAny = (filters.includeAny || []).filter(Boolean).map(wordRe);
   const maxAgeMs = filters.maxAgeDays ? filters.maxAgeDays * 86400e3 : null;

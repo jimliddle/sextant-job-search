@@ -9,6 +9,7 @@ export function kitConfig(spec) {
   return {
     _readme: 'Your Sextant search plan. Edit it here or download a fresh kit from Sextant. See README.md for every field.',
     searches: spec.searches,
+    refine: spec.refine,
     filters: spec.filters,
     indeed: spec.indeed,
     linkedin: spec.linkedin,

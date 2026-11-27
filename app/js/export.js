@@ -1,3 +1,5 @@
+import { describeRefine } from './core/refine.js';
+
 // CSV export, and the details printed at the top of a PDF.
 // Job text comes from scraped pages, so every CSV cell is guarded against
 // spreadsheet formula injection: a cell that starts with = + - @ tab or return
@@ -51,5 +53,7 @@ export function describePlan(spec) {
   if (spec.filters.excludeTitleWords.length) filters.push(`leaving out titles with ${spec.filters.excludeTitleWords.join(', ')}`);
   if (spec.filters.excludeCompanies.length) filters.push(`leaving out ${spec.filters.excludeCompanies.join(', ')}`);
   if (spec.filters.includeAny.length) filters.push(`mentioning ${spec.filters.includeAny.join(' or ')}`);
-  return { searches, sources: sources.join(' and '), filters: filters.join('; ') };
+  const r = describeRefine(spec.refine);
+  if (r.seniorTitles) filters.push('leaving out senior titles');
+  return { searches, sources: sources.join(' and '), filters: filters.join('; '), experience: r.experience, industries: r.industries };
 }

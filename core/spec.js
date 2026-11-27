@@ -1,3 +1,5 @@
+import { defaultRefine, sanitizeRefine } from './refine.js';
+
 // The search plan ("spec"): defaults, and a sanitizer that turns any input
 // (form fields, stored data, a config file) into a safe, bounded spec.
 
@@ -6,6 +8,7 @@ export const LIMITS = { searches: 10, words: 30, wordLen: 60, keywordLen: 120, l
 export function defaultSpec() {
   return {
     searches: [{ keywords: '', location: '' }],
+    refine: defaultRefine(),
     filters: { includeAny: [], excludeTitleWords: ['intern', 'internship'], excludeCompanies: [], maxAgeDays: 30 },
     indeed: { enabled: true, provider: 'apify', domain: 'www.indeed.com', country: 'US', sort: 'date', pagesPerSearch: 2, maxResultsPerSearch: 30, includeSponsored: false },
     linkedin: { enabled: true, provider: 'apify', postedWithinDays: 7, remoteOnly: false, maxResultsPerSearch: 30, apolloCompaniesPerSearch: 10 },
@@ -52,6 +55,7 @@ export function sanitizeSpec(input = {}) {
 
   return {
     searches,
+    refine: sanitizeRefine(i.refine),
     filters: {
       includeAny: words(f.includeAny),
       excludeTitleWords: words(f.excludeTitleWords ?? d.filters.excludeTitleWords),
