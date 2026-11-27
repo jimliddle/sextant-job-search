@@ -3,6 +3,7 @@
 import { fromHasData, fromApifyIndeed, fromApifyLinkedIn, fromApollo } from './normalize.js';
 import { applyFilters, dedupe } from './filters.js';
 import { merge } from './merge.js';
+import { searchesToRun } from './spec.js';
 import { fetchIndeedApify, fetchIndeedHasData, fetchLinkedIn, fetchLinkedInApollo } from './sources.js';
 
 /**
@@ -11,7 +12,9 @@ import { fetchIndeedApify, fetchIndeedHasData, fetchLinkedIn, fetchLinkedInApoll
  * @param {object} history   { jobs: [], seen: {} }
  * @param {object} opts      { signal, onSource(source, state, info), now, fetchers (for tests), retention }
  */
-export async function runSearch(spec, keys, history, opts = {}) {
+export async function runSearch(plan, keys, history, opts = {}) {
+  // Each comma-separated role is searched on its own.
+  const spec = { ...plan, searches: searchesToRun(plan.searches).list };
   const now = opts.now || new Date();
   const notify = opts.onSource || (() => {});
   const f = opts.fetchers || {};

@@ -234,7 +234,8 @@ main { outline: none; }
 .workspace { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
 .plan { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-panel); padding: 20px 20px 22px; scrollbar-width: thin; }
 .plan h2 { font-size: var(--t-lg); font-weight: 700; margin-bottom: 14px; }
-.searches { display: grid; gap: 10px; margin-bottom: 10px; }
+.searches { display: grid; gap: 10px; margin-bottom: 8px; }
+.searches-hint { margin: 0 0 6px; }
 .search-row { position: relative; display: grid; gap: 6px; padding: 12px; background: var(--well); border-radius: 8px; }
 .search-row input { min-height: 36px; padding: 7px 10px; }
 .search-row .kw { font-weight: 600; }

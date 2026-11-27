@@ -13,7 +13,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sanitizeSpec } from './lib/core/spec.js';
+import { sanitizeSpec, searchesToRun } from './lib/core/spec.js';
 import { runSearch } from './lib/core/pipeline.js';
 import { buildEmail, sendWithResend } from './lib/email.mjs';
 
@@ -50,7 +50,7 @@ async function main() {
     : undefined;
 
   const seen = await readJson(P.seen, {});
-  log(`Searching ${spec.searches.length} search(es)${MOCK ? ' [MOCK]' : ''}; ${Object.keys(seen).length} jobs already sent`);
+  log(`Searching ${searchesToRun(spec.searches).list.length} search(es)${MOCK ? ' [MOCK]' : ''}; ${Object.keys(seen).length} jobs already sent`);
 
   const result = await runSearch(
     spec,

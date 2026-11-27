@@ -3,7 +3,7 @@ import { defaultRefine, sanitizeRefine } from './refine.js';
 // The search plan ("spec"): defaults, and a sanitizer that turns any input
 // (form fields, stored data, a config file) into a safe, bounded spec.
 
-export const LIMITS = { searches: 10, words: 30, wordLen: 60, keywordLen: 120, locationLen: 120, perSearch: 200 };
+export const LIMITS = { searches: 10, words: 30, wordLen: 60, keywordLen: 200, locationLen: 120, perSearch: 200 };
 
 export function defaultSpec() {
   return {
@@ -20,6 +20,35 @@ export function defaultSpec() {
       linkedinInputOverrides: {},
     },
   };
+}
+
+/**
+ * The searches actually run. A search with several roles separated by commas
+ * ("Account Executive, Business Development Representative") becomes one search
+ * per role, each with the same location. Repeats are dropped, and the total is
+ * capped at LIMITS.searches so a long list can't run up a big bill.
+ */
+export function expandSearches(searches = []) {
+  const out = [];
+  const seen = new Set();
+  for (const s of searches) {
+    for (const role of String(s?.keywords || '').split(/[,;]/)) {
+      const keywords = role.replace(/\s+/g, ' ').trim();
+      if (!keywords) continue;
+      const location = s.location || '';
+      const id = `${keywords.toLowerCase()}|${location.toLowerCase()}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ keywords, location });
+    }
+  }
+  return out;
+}
+
+/** expandSearches, capped, plus how many roles were left out by the cap. */
+export function searchesToRun(searches) {
+  const all = expandSearches(searches);
+  return { list: all.slice(0, LIMITS.searches), skipped: Math.max(0, all.length - LIMITS.searches) };
 }
 
 const str = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');

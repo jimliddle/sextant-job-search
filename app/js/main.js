@@ -4,7 +4,7 @@ import './guard.js'; // must stay first: hides the app inside frames
 import { Session } from './session.js';
 import { WrongPassphraseError, checkPassphrase } from './vault.js';
 import { runSearch } from './core/pipeline.js';
-import { sanitizeSpec, LIMITS } from './core/spec.js';
+import { sanitizeSpec, searchesToRun, LIMITS } from './core/spec.js';
 import { h, $, $$, extLink } from './dom.js';
 import { buildKit, downloadBytes } from './kit.js';
 import { toCsv, exportFilename, describePlan } from './export.js';
@@ -418,7 +418,7 @@ function renderBar() {
 function searchRow(s, index, total) {
   const n = index + 1;
   return h('div', { class: 'search-row' },
-    h('input', { type: 'text', class: 'kw', value: s.keywords, maxlength: LIMITS.keywordLen, placeholder: 'Job title or keywords', 'aria-label': `Search ${n}: job title or keywords`, autocomplete: 'off' }),
+    h('input', { type: 'text', class: 'kw', value: s.keywords, maxlength: LIMITS.keywordLen, placeholder: 'Job titles, separated by commas', 'aria-label': `Search ${n}: job title or keywords`, autocomplete: 'off' }),
     h('input', { type: 'text', class: 'loc', value: s.location, maxlength: LIMITS.locationLen, placeholder: 'Location or Remote', 'aria-label': `Search ${n}: location`, autocomplete: 'off' }),
     total > 1 ? h('button', { type: 'button', class: 'remove', 'aria-label': `Remove search ${n}`, title: 'Remove', text: '×', onclick: () => removeSearch(index) }) : null
   );
@@ -560,7 +560,8 @@ function updateRunHint() {
   const hint = $('#run-hint');
   const btn = $('#run');
   const missing = missingKey(spec);
-  const n = spec.searches.length;
+  const { list, skipped } = searchesToRun(spec.searches);
+  const n = list.length;
   if (!anySource(spec)) {
     hint.textContent = 'Turn on Indeed or LinkedIn to search.';
   } else if (!n) {
@@ -582,7 +583,9 @@ function updateRunHint() {
     if (apifyRuns) parts.push(`${apifyRuns} Apify run${apifyRuns === 1 ? '' : 's'}`);
     if (hasdataCalls) parts.push(`up to ${hasdataCalls} HasData call${hasdataCalls === 1 ? '' : 's'}`);
     if (apolloCredits) parts.push(`up to ${apolloCredits} Apollo credits`);
-    hint.textContent = `Uses ${parts.join(' and ')}, charged to your accounts.`;
+    const count = n > 1 ? `${n} searches. ` : '';
+    const capped = skipped ? ` Only the first ${LIMITS.searches} roles are searched; ${skipped} more ${skipped === 1 ? 'is' : 'are'} left out.` : '';
+    hint.textContent = `${count}Uses ${parts.join(' and ')}, charged to your accounts.${capped}`;
   }
   btn.disabled = !!running || !n || !!missing || !anySource(spec);
 }

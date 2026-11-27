@@ -2,7 +2,7 @@
 
 Sextant is a job search for Indeed and LinkedIn that runs in the browser. Each person uses their own API keys, and their keys, searches and results are stored on their own device. The site is static files with no server behind it, so whoever hosts it never receives anyone's data.
 
-A person sets up a search plan (job titles, locations, a few filters) and runs it. Sextant asks the services the person has chosen for matching jobs. Indeed can be searched with [Apify](https://console.apify.com/sign-up) or [HasData](https://app.hasdata.com/sign-up)'s Indeed MCP server, and LinkedIn with Apify or [Apollo.io](https://app.apollo.io/#/signup). Apollo has no job search of its own, so Sextant finds companies hiring for the job title and reads their openings, which costs one Apollo credit per company checked. Setup only asks for the keys the chosen services need, and links to where each one is created.
+A person sets up a search plan (job titles, locations, a few filters) and runs it. Several roles can go in one search, separated by commas, such as "Account Executive, Business Development Representative"; each role is searched on its own with the same location, and a job found by more than one role is shown once. Sextant asks the services the person has chosen for matching jobs. Indeed can be searched with [Apify](https://console.apify.com/sign-up) or [HasData](https://app.hasdata.com/sign-up)'s Indeed MCP server, and LinkedIn with Apify or [Apollo.io](https://app.apollo.io/#/signup). Apollo has no job search of its own, so Sextant finds companies hiring for the job title and reads their openings, which costs one Apollo credit per company checked. Setup only asks for the keys the chosen services need, and links to where each one is created.
 
 The plan can be refined by experience level and industry. LinkedIn applies both itself through its own search filters, Apollo.io filters companies by industry, and Indeed, which has no industry filter, gets the industry's words added to its search, for example `Account Executive (software OR SaaS)`. A "Leave out senior titles" option drops titles like Senior, Lead and Director from every source.
 
@@ -74,7 +74,7 @@ Each change to the storage settings carries an ID. Before saving, a tab checks t
 - CSV exports are built in the browser. Any cell starting with `=`, `+`, `-` or `@`, even after leading spaces, gets an apostrophe in front so spreadsheet apps treat it as text, not a formula. A scraped job title can't run anything when the file is opened.
 - The app won't display inside another site's frame. On GitHub Pages this is done by the page's own script, because Pages can't send the header that does it.
 - API keys travel only in request headers, never in URLs. Outbound links send no referrer.
-- Search plans are cleaned before use: lengths are capped, there are at most 10 searches, and Indeed domains and Apify actor names must match an allowed pattern.
+- Search plans are cleaned before use: lengths are capped, at most 10 searches run (counting each comma-separated role as one), and Indeed domains and Apify actor names must match an allowed pattern.
 
 ### What it can't protect against
 

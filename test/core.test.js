@@ -107,7 +107,7 @@ test('LinkedIn search URL', () => {
   assert.equal(u.searchParams.get('location'), null);
 });
 
-import { sanitizeSpec, defaultSpec } from '../core/spec.js';
+import { sanitizeSpec, defaultSpec, expandSearches, searchesToRun } from '../core/spec.js';
 import { runSearch } from '../core/pipeline.js';
 
 test('hash is stable and well spread', () => {
@@ -154,6 +154,43 @@ test('pipeline: one source failing keeps the other', async () => {
     runSearch(spec, {}, {}, { fetchers: { indeedApify: async () => { throw new Error('a'); }, linkedin: async () => { throw new Error('b'); } } }),
     /a/
   );
+});
+
+test('roles separated by commas become one search each', () => {
+  assert.deepEqual(expandSearches([
+    { keywords: 'Account Executive, Business Development Representative;  SDR ,, ', location: 'London' },
+    { keywords: 'account executive', location: 'london' }, // same role and place again
+    { keywords: 'Account Executive', location: 'Remote' },
+  ]), [
+    { keywords: 'Account Executive', location: 'London' },
+    { keywords: 'Business Development Representative', location: 'London' },
+    { keywords: 'SDR', location: 'London' },
+    { keywords: 'Account Executive', location: 'Remote' },
+  ]);
+  const many = searchesToRun([{ keywords: Array.from({ length: 13 }, (_, i) => `Role ${i}`).join(', ') }]);
+  assert.equal(many.list.length, 10);
+  assert.equal(many.skipped, 3);
+});
+
+test('pipeline searches each comma-separated role and shows shared jobs once', async () => {
+  const spec = sanitizeSpec({ searches: [{ keywords: 'Account Executive, Business Development Representative', location: 'London' }], indeed: { enabled: false } });
+  let asked;
+  const res = await runSearch(spec, { apify: 't' }, { jobs: [], seen: {} }, {
+    now,
+    fetchers: {
+      linkedin: async (s) => {
+        asked = s.searches.map((x) => x.keywords);
+        // the same job comes back for both roles
+        return [
+          { title: 'Account Executive', companyName: 'A', location: 'London', link: 'https://www.linkedin.com/jobs/view/1000001' },
+          { title: 'Account Executive', companyName: 'A', location: 'London', link: 'https://www.linkedin.com/jobs/view/1000001' },
+          { title: 'Business Development Representative', companyName: 'B', location: 'London', link: 'https://www.linkedin.com/jobs/view/1000002' },
+        ];
+      },
+    },
+  });
+  assert.deepEqual(asked, ['Account Executive', 'Business Development Representative']);
+  assert.equal(res.jobs.length, 2);
 });
 
 test('pipeline drops sponsored Indeed ads by default', async () => {

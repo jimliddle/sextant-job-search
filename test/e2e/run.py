@@ -488,6 +488,28 @@ with sync_playwright() as p:
     check("2 Apify runs" in gp.locator("#run-hint").inner_text(), "run hint counts two Apify runs")
     gctx.close()
 
+    # Several roles separated by commas: one search per role
+    mctx = b.new_context(viewport={"width": 1280, "height": 900})
+    mctx.route("https://api.apify.com/**", apify)
+    mp = mctx.new_page()
+    mp.goto(URL)
+    check("commas" in mp.locator("#setup-keywords-hint").inner_text(), "setup explains roles can be separated by commas")
+    mp.fill("#setup-apify", TOKEN); mp.fill("#setup-keywords", "Account Executive, Business Development Representative"); mp.fill("#setup-location", "London")
+    before = len(calls.get("apify_bodies", []))
+    mp.click("#setup-go")
+    expect(mp.locator("#jobs .job").first).to_be_visible(timeout=15000)
+    bodies = [json.loads(b_) for u, b_ in calls["apify_bodies"][before:]]
+    positions = sorted(x.get("position", "") for x in bodies if "position" in x)
+    check(len(bodies) == 4 and positions == ["Account Executive", "Business Development Representative"], f"each role searched on Indeed and LinkedIn ({len(bodies)} runs, {positions})")
+    check(mp.input_value("#searches .kw") == "Account Executive, Business Development Representative", "plan keeps the roles as typed")
+    check(mp.locator("#run-hint").inner_text().startswith("2 searches. Uses 4 Apify runs"), f"run hint counts each role ({mp.locator('#run-hint').inner_text()})")
+    titles = mp.eval_on_selector_all("#jobs .job .title", "els => els.map(e => e.href)")
+    check(len(titles) == len(set(titles)), "a job found by both roles is shown once")
+    mp.fill("#searches .kw", ", ".join(f"Role {i}" for i in range(12)))
+    check("Only the first 10 roles are searched; 2 more are left out." in mp.locator("#run-hint").inner_text(), "run hint warns when roles go over the limit")
+    mp.screenshot(path=str(OUT / "22-several-roles.png"))
+    mctx.close()
+
     # Framed: the app must stay hidden
     f = b.new_context()
     fp = f.new_page()

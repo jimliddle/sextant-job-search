@@ -102,8 +102,9 @@
           <fieldset class="step">
             <legend><span class="step-n">3</span>Describe the job</legend>
             <div class="row2">
-              <label class="field"><span>Job title or keywords</span>
-                <input type="text" id="setup-keywords" maxlength="120" placeholder="Product designer" autocomplete="off">
+              <label class="field"><span>Job titles or keywords</span>
+                <input type="text" id="setup-keywords" maxlength="200" placeholder="Account executive, Sales development rep" autocomplete="off" aria-describedby="setup-keywords-hint">
+                <small id="setup-keywords-hint">Separate roles with commas and each one is searched.</small>
               </label>
               <label class="field"><span>Location</span>
                 <input type="text" id="setup-location" maxlength="120" placeholder="City, country, or Remote" autocomplete="off">
@@ -164,6 +165,7 @@
             <h2 id="plan-title">Search plan</h2>
 
             <div class="searches" id="searches"></div>
+            <p class="hint searches-hint">Separate roles with commas to search for each. Add another search for a different location.</p>
             <button type="button" class="link" id="add-search">Add another search</button>
 
             <details class="group" open>
