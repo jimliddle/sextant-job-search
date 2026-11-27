@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>How Sextant handles your data</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="brand" href="./" aria-label="Back to Sextant">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="mark-frame" d="M16 4 L5 23 M16 4 L27 23" /><path class="mark-arc" d="M5 23 A22 22 0 0 0 27 23" /><path class="mark-ticks" d="M9.3 25 l-.5 2.2 M16 26 v2.3 M22.7 25 l.5 2.2" /><path class="mark-index" d="M16 4 L19.8 25.7" /><circle class="mark-pivot" cx="16" cy="4" r="2" /></svg>
+        <span>Sextant</span>
+      </a>
+    </div>
+    <div class="scale" aria-hidden="true"></div>
+  </header>
+  <main class="view prose">
+    <h1>How Sextant handles your data</h1>
+    <p class="lede">Sextant has no server and no accounts. Your browser downloads its files and runs them, and that's all the site does.</p>
+
+    <h2>What stays on your device</h2>
+    <p>Your API keys, search plan and results are kept in this browser, on this device. When you set Sextant up you choose how much it keeps, and you can change that at any time from the button at the top of the page.</p>
+    <ul>
+      <li>My search, not my keys: your search plan and results are saved. Your keys stay in memory and are forgotten when you close the tab.</li>
+      <li>Everything, encrypted: keys, plan and results are saved, encrypted with a key made from your passphrase. The passphrase itself is never stored, so nobody can recover your data without it, including you.</li>
+      <li>Nothing: nothing is saved at all.</li>
+    </ul>
+    <p>"Delete everything" removes all of it, and so does clearing this site's data in your browser settings. Your browser may leave traces of deleted data on disk until that space is reused. If that matters to you, turn on your device's disk encryption.</p>
+
+    <p>PDF and CSV exports are created on your device and saved wherever you choose. They aren't uploaded anywhere.</p>
+
+    <h2>Who your browser talks to</h2>
+    <p>When you search, your browser sends the request straight to Apify (<code>api.apify.com</code>), and to HasData (<code>mcp.hasdata.com</code>) if you've chosen it, using your own keys. Their privacy policies cover those requests. The page blocks every other connection, so there are no analytics, trackers, or fonts and scripts from other sites.</p>
+    <p>Like any website, the host can see that your browser loaded the page. Nothing you type into Sextant is sent to it.</p>
+
+    <h2>Email alerts</h2>
+    <p>The email alerts kit runs on your own GitHub account. Your keys and email address are stored there as GitHub secrets and never pass through Sextant.</p>
+
+    <h2>What Sextant can't protect against</h2>
+    <p>Anyone using your browser while Sextant is unlocked can see what it shows. So can browser extensions that have permission to read every page. Someone who copies your browser's files could try to guess your passphrase, and a long one makes that impractical.</p>
+
+    <h2>LinkedIn and Indeed</h2>
+    <p>Results come from third-party services that read public job listings. LinkedIn's terms of service prohibit scraping, so using Sextant for LinkedIn is at your own risk.</p>
+
+    <p><a href="./">Back to Sextant</a></p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,46 @@
+[
+ {
+  "id": "4012345678",
+  "title": "Senior Software Engineer, Payments",
+  "companyName": "Monzo",
+  "location": "London, England, United Kingdom",
+  "link": "https://uk.linkedin.com/jobs/view/senior-software-engineer-payments-at-monzo-4012345678?position=1&pageNum=0&refId=abc&trackingId=xyz",
+  "postedAt": "2026-11-25",
+  "employmentType": "Full-time",
+  "seniorityLevel": "Mid-Senior level",
+  "salaryInfo": []
+ },
+ {
+  "id": "4098765432",
+  "title": "Staff Software Engineer",
+  "companyName": "GoCardless",
+  "location": "London, England, United Kingdom",
+  "link": "https://www.linkedin.com/jobs/view/4098765432/",
+  "postedAt": "2026-11-26",
+  "employmentType": "Full-time",
+  "seniorityLevel": "Mid-Senior level",
+  "salaryInfo": [
+   "\u00a3120,000/yr",
+   "\u00a3145,000/yr"
+  ],
+  "workRemoteAllowed": true
+ },
+ {
+  "id": "4055555555",
+  "title": "Software Engineering Intern",
+  "companyName": "BigCo",
+  "location": "London",
+  "link": "https://www.linkedin.com/jobs/view/4055555555",
+  "postedAt": "2026-11-26"
+ },
+ {
+  "id": "4066666666",
+  "title": "Senior Backend Engineer",
+  "companyName": "Cleo",
+  "location": "United Kingdom",
+  "link": "https://www.linkedin.com/jobs/view/senior-backend-engineer-at-cleo-4066666666",
+  "postedAtTimestamp": 1795731107744,
+  "employmentType": "Full-time",
+  "postedAtRelative": "10 hours ago"
+ }
+]

@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en" class="guarded">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://api.apify.com https://mcp.hasdata.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Sextant searches Indeed and LinkedIn with your own API keys. Your keys, searches and results stay in your browser.">
+  <meta name="color-scheme" content="light dark">
+  <title>Sextant · private job search</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar">
+    <div class="bar-inner">
+      <a class="brand" href="./" aria-label="Sextant home">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path class="mark-frame" d="M16 4 L5 23 M16 4 L27 23" />
+          <path class="mark-arc" d="M5 23 A22 22 0 0 0 27 23" />
+          <path class="mark-ticks" d="M9.3 25 l-.5 2.2 M16 26 v2.3 M22.7 25 l.5 2.2" />
+          <path class="mark-index" d="M16 4 L19.8 25.7" />
+          <circle class="mark-pivot" cx="16" cy="4" r="2" />
+        </svg>
+        <span>Sextant</span>
+      </a>
+      <nav class="bar-actions" id="bar-actions" hidden aria-label="Account">
+        <button type="button" class="chip" id="btn-privacy" aria-haspopup="dialog">
+          <span class="chip-dot" aria-hidden="true"></span><span id="privacy-label">Storage</span><span id="privacy-short" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="btn ghost" id="btn-keys" aria-haspopup="dialog">Keys</button>
+        <button type="button" class="btn ghost" id="btn-lock" hidden>Lock</button>
+      </nav>
+    </div>
+    <div class="scale" id="scale" aria-hidden="true"><span class="scale-index"></span></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Loading -->
+    <section class="view view-center" id="view-loading" aria-busy="true">
+      <p class="muted">Opening Sextant…</p>
+    </section>
+
+    <!-- First-run setup -->
+    <section class="view" id="view-setup" hidden>
+      <div class="setup">
+        <header class="setup-head">
+          <h1>Your job search, kept on your device.</h1>
+          <p class="lede">Sextant searches Indeed and LinkedIn using your own API keys. Your keys, searches and results stay in this browser, and nothing is sent to us.</p>
+        </header>
+
+        <form id="setup-form" class="setup-steps" novalidate>
+          <fieldset class="step">
+            <legend><span class="step-n">1</span>Choose what Sextant remembers</legend>
+            <div class="choices" id="setup-modes"></div>
+            <div class="passfields" id="setup-pass" hidden>
+              <label class="field"><span>Passphrase</span>
+                <input type="password" id="setup-pass1" autocomplete="new-password" spellcheck="false" minlength="10" maxlength="200">
+              </label>
+              <label class="field"><span>Type it again</span>
+                <input type="password" id="setup-pass2" autocomplete="new-password" spellcheck="false" maxlength="200">
+              </label>
+              <p class="hint" id="setup-pass-hint">Use at least 10 characters. If you forget it, your saved data can't be recovered.</p>
+            </div>
+          </fieldset>
+
+          <fieldset class="step">
+            <legend><span class="step-n">2</span>Add your API keys</legend>
+            <label class="field"><span>Apify API token</span>
+              <input type="password" id="setup-apify" autocomplete="off" spellcheck="false" maxlength="200" placeholder="apify_api_…">
+              <small>Runs the LinkedIn search, and Indeed unless you choose HasData. <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">Get a token</a></small>
+            </label>
+            <div class="field"><span id="setup-provider-label">Search Indeed with</span>
+              <div class="seg" role="radiogroup" aria-labelledby="setup-provider-label">
+                <label><input type="radio" name="setup-provider" value="apify" checked><span>Apify</span></label>
+                <label><input type="radio" name="setup-provider" value="hasdata"><span>HasData</span></label>
+              </div>
+            </div>
+            <label class="field" id="setup-hasdata-field" hidden><span>HasData API key</span>
+              <input type="password" id="setup-hasdata" autocomplete="off" spellcheck="false" maxlength="200">
+              <small>Uses HasData's Indeed MCP server. Some browsers may be blocked from reaching it; if so, switch to Apify. <a href="https://hasdata.com/" target="_blank" rel="noopener noreferrer">HasData</a></small>
+            </label>
+          </fieldset>
+
+          <fieldset class="step">
+            <legend><span class="step-n">3</span>Describe the job</legend>
+            <div class="row2">
+              <label class="field"><span>Job title or keywords</span>
+                <input type="text" id="setup-keywords" maxlength="120" placeholder="Product designer" autocomplete="off">
+              </label>
+              <label class="field"><span>Location</span>
+                <input type="text" id="setup-location" maxlength="120" placeholder="City, country, or Remote" autocomplete="off">
+              </label>
+            </div>
+            <label class="field narrow"><span>Indeed country</span>
+              <select id="setup-country"></select>
+            </label>
+          </fieldset>
+
+          <p class="form-error" id="setup-error" role="alert" hidden></p>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="setup-go">Save and search</button>
+            <button type="button" class="btn" id="setup-save">Save without searching</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Locked vault -->
+    <section class="view view-center" id="view-locked" hidden>
+      <form class="unlock" id="unlock-form" novalidate>
+        <h1>Sextant is locked</h1>
+        <p class="muted">Your keys and searches are encrypted on this device. Enter your passphrase to open them.</p>
+        <label class="field"><span>Passphrase</span>
+          <input type="password" id="unlock-pass" autocomplete="current-password" spellcheck="false" maxlength="200" required>
+        </label>
+        <p class="form-error" id="unlock-error" role="alert" hidden></p>
+        <button type="submit" class="btn primary block" id="unlock-go">Unlock</button>
+        <button type="button" class="link danger-link" id="unlock-forgot">Forgot it? Delete saved data and start again</button>
+      </form>
+    </section>
+
+    <!-- Settings changed in another tab -->
+    <section class="view view-center" id="view-stale" hidden>
+      <div class="unlock">
+        <h1>Sextant changed in another tab</h1>
+        <p class="muted">Your storage settings or saved data were changed in another tab or window. This tab has cleared what it was holding so it can't overwrite them. Reload to continue.</p>
+        <button type="button" class="btn primary block" id="stale-reload">Reload</button>
+      </div>
+    </section>
+
+    <!-- Main workspace -->
+    <section class="view" id="view-app" hidden>
+      <div class="workspace">
+        <aside class="plan" aria-labelledby="plan-title">
+          <form id="plan-form" novalidate>
+            <h2 id="plan-title">Search plan</h2>
+
+            <div class="searches" id="searches"></div>
+            <button type="button" class="link" id="add-search">Add another search</button>
+
+            <details class="group" open>
+              <summary>Filters</summary>
+              <label class="field"><span>Leave out titles containing</span>
+                <input type="text" id="f-exclude" maxlength="600" placeholder="intern, junior" autocomplete="off">
+              </label>
+              <label class="field"><span>Leave out companies</span>
+                <input type="text" id="f-companies" maxlength="600" placeholder="Comma separated" autocomplete="off">
+              </label>
+              <label class="field"><span>Must mention one of</span>
+                <input type="text" id="f-include" maxlength="600" placeholder="Optional, e.g. Python, Figma" autocomplete="off">
+              </label>
+              <label class="field narrow"><span>Posted within</span>
+                <select id="f-age">
+                  <option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option>
+                  <option value="30">30 days</option><option value="60">60 days</option>
+                </select>
+              </label>
+            </details>
+
+            <details class="group" open>
+              <summary>Sources</summary>
+              <div class="source-block">
+                <label class="toggle"><input type="checkbox" id="s-indeed"><span>Indeed</span></label>
+                <div class="source-opts" id="indeed-opts">
+                  <div class="row2">
+                    <label class="field"><span>Search with</span>
+                      <select id="s-indeed-provider"><option value="apify">Apify</option><option value="hasdata">HasData</option></select>
+                    </label>
+                    <label class="field"><span>Country</span>
+                      <select id="s-indeed-country"></select>
+                    </label>
+                  </div>
+                  <label class="field narrow"><span>Results per search</span>
+                    <input type="number" id="s-indeed-max" min="5" max="200" step="5" inputmode="numeric">
+                  </label>
+                </div>
+              </div>
+              <div class="source-block">
+                <label class="toggle"><input type="checkbox" id="s-linkedin"><span>LinkedIn</span></label>
+                <div class="source-opts" id="linkedin-opts">
+                  <div class="row2">
+                    <label class="field"><span>Results per search</span>
+                      <input type="number" id="s-linkedin-max" min="5" max="200" step="5" inputmode="numeric">
+                    </label>
+                    <label class="field toggle-field"><span class="sr">Remote</span>
+                      <span class="toggle"><input type="checkbox" id="s-linkedin-remote"><span>Remote only</span></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <div class="run">
+              <button type="submit" class="btn primary block" id="run">Run search</button>
+              <p class="hint" id="run-hint"></p>
+            </div>
+          </form>
+
+          <section class="alerts" aria-labelledby="alerts-title">
+            <h2 id="alerts-title">Email alerts</h2>
+            <p>Get new jobs by email every morning. The kit runs this search plan on your own GitHub account.</p>
+            <button type="button" class="btn" id="btn-kit" aria-haspopup="dialog">Set up email alerts</button>
+          </section>
+
+          <section class="alerts" aria-labelledby="apply-title">
+            <h2 id="apply-title">Before you apply</h2>
+            <p>Found a job worth going for? ScreenGuard CV checks your CV against the advert, shows which requirements it doesn't prove yet, and can tailor it to the job without adding anything untrue. Like Sextant, it runs in your browser.</p>
+            <a class="btn" id="link-screenguard" href="https://jimliddle.github.io/screenguard-cv/" target="_blank" rel="noopener noreferrer">Check your CV with ScreenGuard</a>
+          </section>
+        </aside>
+
+        <section class="results" aria-labelledby="results-title">
+          <div class="print-head" id="print-head" aria-hidden="true"></div>
+          <div class="results-head">
+            <h2 id="results-title">Jobs</h2>
+            <p class="summary" id="summary" aria-live="polite"></p>
+            <div class="export" id="export" hidden>
+              <button type="button" class="btn small" id="btn-pdf">Save as PDF</button>
+              <button type="button" class="btn small" id="btn-csv">Download CSV</button>
+            </div>
+          </div>
+
+          <div class="runstate" id="runstate" hidden>
+            <ul class="sources" id="runsources"></ul>
+            <button type="button" class="btn small" id="cancel">Cancel</button>
+          </div>
+          <div class="notice" id="notice" role="status" hidden></div>
+
+          <form class="toolbar" id="toolbar" role="search" aria-label="Filter results" novalidate>
+            <label class="search"><span class="sr">Filter results</span>
+              <input type="search" id="q" placeholder="Filter by title, company or place" autocomplete="off" maxlength="100">
+            </label>
+            <div class="seg" role="radiogroup" aria-label="Source">
+              <label><input type="radio" name="src" value="all" checked><span>All</span></label>
+              <label><input type="radio" name="src" value="indeed"><span>Indeed</span></label>
+              <label><input type="radio" name="src" value="linkedin"><span>LinkedIn</span></label>
+            </div>
+            <label class="toggle"><input type="checkbox" id="new-only"><span>New only</span></label>
+            <label class="toggle"><input type="checkbox" id="show-closed"><span>Closed</span></label>
+            <label class="sort"><span class="sr">Sort</span>
+              <select id="sort">
+                <option value="posted">Newest posted</option>
+                <option value="found">Recently found</option>
+                <option value="company">Company A–Z</option>
+              </select>
+            </label>
+          </form>
+
+          <ol class="jobs" id="jobs" aria-label="Job results"></ol>
+          <div class="empty" id="empty" hidden></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dialogs -->
+  <dialog id="dlg-keys" aria-labelledby="dlg-keys-title">
+    <form method="dialog" class="dlg" id="keys-form" novalidate>
+      <h2 id="dlg-keys-title">API keys</h2>
+      <p class="muted" id="keys-where"></p>
+      <label class="field"><span>Apify API token</span>
+        <input type="password" id="k-apify" autocomplete="off" spellcheck="false" maxlength="200">
+        <small>Tip: create a separate Apify token for Sextant with an expiry date. You can revoke it at any time without affecting anything else.</small>
+      </label>
+      <label class="field"><span>HasData API key <em class="opt">optional</em></span>
+        <input type="password" id="k-hasdata" autocomplete="off" spellcheck="false" maxlength="200">
+      </label>
+      <label class="toggle"><input type="checkbox" id="k-show"><span>Show keys</span></label>
+      <div class="actions spread">
+        <button type="button" class="btn danger" id="k-clear">Clear keys</button>
+        <span class="actions">
+          <button type="button" class="btn" data-close>Cancel</button>
+          <button type="submit" class="btn primary" id="k-save">Save keys</button>
+        </span>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-privacy" aria-labelledby="dlg-privacy-title">
+    <div class="dlg">
+      <h2 id="dlg-privacy-title">Privacy and storage</h2>
+      <p class="muted">Everything Sextant keeps is stored in this browser on this device. Nothing is sent to Sextant.</p>
+      <fieldset class="field"><legend>What Sextant remembers</legend>
+        <div class="choices compact" id="privacy-modes"></div>
+      </fieldset>
+      <div id="vault-opts" hidden>
+        <label class="field narrow"><span>Lock after inactivity</span>
+          <select id="autolock">
+            <option value="5">5 minutes</option><option value="15">15 minutes</option><option value="30">30 minutes</option>
+            <option value="60">1 hour</option><option value="0">Never</option>
+          </select>
+        </label>
+        <button type="button" class="link" id="btn-change-pass">Change passphrase</button>
+      </div>
+      <hr>
+      <div class="danger-zone">
+        <div>
+          <strong>Clear job history</strong>
+          <p class="muted">Removes saved results. Your search plan and keys stay.</p>
+        </div>
+        <button type="button" class="btn" id="btn-clear-history">Clear history</button>
+      </div>
+      <div class="danger-zone">
+        <div>
+          <strong>Delete all my data</strong>
+          <p class="muted">Removes keys, searches and results from this device and starts over.</p>
+        </div>
+        <button type="button" class="btn danger" id="btn-delete-all">Delete everything</button>
+      </div>
+      <div class="actions"><button type="button" class="btn" data-close>Done</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-pass" aria-labelledby="dlg-pass-title">
+    <form method="dialog" class="dlg" id="pass-form" novalidate>
+      <h2 id="dlg-pass-title">Set a passphrase</h2>
+      <p class="muted" id="pass-intro">Your keys, searches and results will be encrypted with this passphrase. If you forget it, the saved data can't be recovered.</p>
+      <label class="field" id="pass-current-field" hidden><span>Current passphrase</span>
+        <input type="password" id="pass-current" autocomplete="current-password" spellcheck="false" maxlength="200">
+      </label>
+      <label class="field"><span>New passphrase</span>
+        <input type="password" id="pass-new1" autocomplete="new-password" spellcheck="false" maxlength="200">
+      </label>
+      <label class="field"><span>Type it again</span>
+        <input type="password" id="pass-new2" autocomplete="new-password" spellcheck="false" maxlength="200">
+      </label>
+      <p class="hint" id="pass-hint">Use at least 10 characters.</p>
+      <p class="form-error" id="pass-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary" id="pass-go">Encrypt and save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-confirm" aria-labelledby="confirm-title">
+    <form method="dialog" class="dlg narrow">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-body"></p>
+      <div class="actions">
+        <button type="submit" class="btn" value="cancel">Cancel</button>
+        <button type="submit" class="btn danger" value="ok" id="confirm-ok"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-kit" aria-labelledby="kit-title">
+    <div class="dlg wide">
+      <h2 id="kit-title">Email alerts</h2>
+      <p>A browser can't send email on a schedule, so this kit does it from your own GitHub account. Each morning it runs your current search plan, emails you jobs you haven't seen, and can keep a dashboard of results.</p>
+      <ol class="kit-steps">
+        <li><strong>Download the kit.</strong> It includes your search plan. Your API keys are not included.</li>
+        <li><strong>Create a GitHub repository</strong> and upload the files. A private repository works.</li>
+        <li><strong>Add your keys as repository secrets:</strong> <code>APIFY_TOKEN</code>, <code>RESEND_API_KEY</code>, <code>EMAIL_TO</code> and <code>EMAIL_FROM</code>, plus <code>HASDATA_API_KEY</code> if you use HasData.</li>
+        <li><strong>Run the workflow once</strong> from the Actions tab. After that it runs daily.</li>
+      </ol>
+      <p class="muted">Email is sent with <a href="https://resend.com" target="_blank" rel="noopener noreferrer">Resend</a>, which has a free tier. Full instructions are in the kit's README. Your email address lives in your GitHub secrets, so Sextant never sees it.</p>
+      <p class="form-error" id="kit-error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Close</button>
+        <button type="button" class="btn primary" id="kit-download">Download kit</button>
+      </div>
+    </div>
+  </dialog>
+
+  <footer class="site-foot">
+    <a href="privacy.html">How Sextant handles your data</a>
+    <a href="https://jimliddle.github.io/screenguard-cv/" target="_blank" rel="noopener noreferrer">ScreenGuard CV: check your CV against a job</a>
+  </footer>
+
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>

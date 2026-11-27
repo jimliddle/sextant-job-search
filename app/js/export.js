@@ -1,0 +1,52 @@
+// CSV export, and the details printed at the top of a PDF.
+// Job text comes from scraped pages, so every CSV cell is guarded against
+// spreadsheet formula injection: a cell that starts with = + - @ tab or return
+// is prefixed with an apostrophe so Excel, Sheets and Numbers treat it as text.
+
+const SOURCE_NAME = { indeed: 'Indeed', linkedin: 'LinkedIn' };
+
+export function csvCell(value) {
+  let s = value === null || value === undefined ? '' : String(value);
+  // Leading whitespace can hide a formula character from a naive check, so look past it.
+  if (/^[\s]*[=+\-@]/.test(s) || /^[\t\r\n]/.test(s)) s = `'${s}`;
+  s = s.replace(/\r\n?/g, '\n');
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
+const day = (iso) => (iso ? iso.slice(0, 10) : '');
+
+export function toCsv(jobs, { isNew = () => false } = {}) {
+  const header = ['Title', 'Company', 'Location', 'Salary', 'Source', 'Also on', 'Posted', 'First found', 'Status', 'New since last viewed', 'Link'];
+  const rows = jobs.map((j) => [
+    j.title,
+    j.company,
+    j.location,
+    j.salary,
+    SOURCE_NAME[j.source] || j.source,
+    (j.alsoOn || []).map((a) => `${SOURCE_NAME[a.source] || a.source}: ${a.url}`).join('\n'),
+    j.postedAt ? day(j.postedAt) : j.postedText || '',
+    day(j.firstSeen),
+    j.active ? 'Open' : 'No longer listed',
+    isNew(j) ? 'Yes' : '',
+    j.url,
+  ]);
+  // Byte order mark so Excel opens the file as UTF-8 (salaries in £, € and so on).
+  return '﻿' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+export function exportFilename(ext, date = new Date()) {
+  return `sextant-jobs-${date.toISOString().slice(0, 10)}.${ext}`;
+}
+
+/** Plain-language description of the search plan for the top of a printout. */
+export function describePlan(spec) {
+  const searches = spec.searches.map((s) => (s.location ? `${s.keywords} in ${s.location}` : s.keywords));
+  const sources = [];
+  if (spec.indeed.enabled) sources.push(`Indeed (${spec.indeed.country})`);
+  if (spec.linkedin.enabled) sources.push(spec.linkedin.remoteOnly ? 'LinkedIn (remote only)' : 'LinkedIn');
+  const filters = [`posted within ${spec.filters.maxAgeDays} days`];
+  if (spec.filters.excludeTitleWords.length) filters.push(`leaving out titles with ${spec.filters.excludeTitleWords.join(', ')}`);
+  if (spec.filters.excludeCompanies.length) filters.push(`leaving out ${spec.filters.excludeCompanies.join(', ')}`);
+  if (spec.filters.includeAny.length) filters.push(`mentioning ${spec.filters.includeAny.join(' or ')}`);
+  return { searches, sources: sources.join(' and '), filters: filters.join('; ') };
+}

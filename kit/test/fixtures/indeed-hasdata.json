@@ -1,0 +1,79 @@
+[
+ {
+  "title": "Senior Software Engineer, Payments",
+  "company": "Monzo",
+  "location": "London",
+  "url": "https://uk.indeed.com/viewjob?jk=a1b2c3d4e5f6&from=serp&vjs=3",
+  "description": "Build payment systems in Go.",
+  "sponsored": false,
+  "date": "2 days ago",
+  "isoDate": "2026-11-25T08:11:47Z",
+  "details": [
+   "Full-time",
+   "Hybrid work"
+  ],
+  "salary": {
+   "min": 90000,
+   "max": 115000,
+   "type": "YEARLY"
+  }
+ },
+ {
+  "title": "Staff Engineer (Platform)",
+  "company": "Wise",
+  "location": "Remote in United Kingdom",
+  "url": "https://uk.indeed.com/rc/clk?jk=0f9e8d7c6b5a&bb=xyz",
+  "description": "Kubernetes platform team.",
+  "sponsored": false,
+  "date": "Just posted",
+  "isoDate": "2026-11-27T08:11:47Z",
+  "details": [
+   "Full-time",
+   "Remote"
+  ]
+ },
+ {
+  "title": "Junior Software Engineer",
+  "company": "Acme",
+  "location": "London",
+  "url": "https://uk.indeed.com/viewjob?jk=1111aaaa2222",
+  "sponsored": false,
+  "date": "1 day ago",
+  "isoDate": "2026-11-26T08:11:47Z"
+ },
+ {
+  "title": "Senior Software Engineer <script>alert(1)</script>",
+  "company": "Evil & Co \"quoted\"",
+  "location": "London",
+  "url": "https://uk.indeed.com/viewjob?jk=deadbeef0001",
+  "sponsored": false,
+  "date": "3 days ago",
+  "isoDate": "2026-11-24T08:11:47Z"
+ },
+ {
+  "title": "Bad Link Job",
+  "company": "X",
+  "location": "London",
+  "url": "javascript:alert(1)",
+  "sponsored": false,
+  "date": "1 day ago"
+ },
+ {
+  "title": "Old Senior Software Engineer",
+  "company": "Stale Ltd",
+  "location": "London",
+  "url": "https://uk.indeed.com/viewjob?jk=old000000001",
+  "sponsored": false,
+  "date": "30+ days ago",
+  "isoDate": "2026-10-13T08:11:47Z"
+ },
+ {
+  "title": "Promoted Senior Engineer",
+  "company": "AdCo",
+  "location": "London",
+  "url": "https://uk.indeed.com/viewjob?jk=ad0000000001",
+  "sponsored": true,
+  "date": "1 day ago",
+  "isoDate": "2026-11-26T08:11:47Z"
+ }
+]

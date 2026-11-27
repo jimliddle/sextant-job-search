@@ -1,0 +1,91 @@
+# Sextant
+
+Sextant is a job search for Indeed and LinkedIn that runs in the browser. Each person uses their own API keys, and their keys, searches and results are stored on their own device. The site is static files with no server behind it, so whoever hosts it never receives anyone's data.
+
+A person sets up a search plan (job titles, locations, a few filters) and runs it. Sextant asks Apify, or HasData's Indeed MCP server, for matching jobs. It merges the two sites' results and drops duplicates. Jobs found since the person last looked at their results are marked New. Older jobs say when they were first found, and jobs that have been taken down can be shown as no longer listed. Results from a search that finished in a background tab stay marked New until they've actually been on screen, and "Mark all as seen" clears the labels. Each result links to the original posting. The results on screen, with whatever filters are applied, can be saved as a PDF through the browser's print dialog or downloaded as a CSV for a spreadsheet.
+
+The browser can't send email on a schedule. For that, Sextant offers a download: a small GitHub Actions project, pre-filled with the person's search plan, that runs every morning on their own GitHub account and emails new jobs through Resend. It has its own README.
+
+Once someone has found a job worth applying for, the sidebar points them to [ScreenGuard CV](https://jimliddle.github.io/screenguard-cv/). It checks a CV against a job advert, flags requirements the CV doesn't yet prove, and can tailor the CV without adding anything untrue. It also runs in the browser with the person's own API keys.
+
+## Hosting it
+
+### GitHub Pages
+
+1. Push this repository to GitHub. On a paid plan the repository can be private while the site stays public.
+2. In the repository, go to Settings → Pages and set Source to GitHub Actions.
+3. Push to `main`, or run "Deploy Sextant" from the Actions tab. The workflow builds the site, runs the tests and publishes the `app` folder.
+
+Give it its own domain or subdomain, such as `sextant.example.com`, under Settings → Pages → Custom domain. Browsers share stored data between pages on the same origin, and every project site under `yourname.github.io` is one origin. Without a domain of its own, your other Pages sites could read what Sextant stores, and Sextant could read theirs.
+
+### Netlify
+
+Import the repository into Netlify. `netlify.toml` runs the build, publishes `app`, and sends the security policy as real HTTP headers. Netlify can also send `frame-ancestors`, which GitHub Pages can't, so other sites are blocked from embedding Sextant at the server rather than only by the page's own script.
+
+## Working on it
+
+```bash
+npm ci                     # installs the test-only dependencies
+npm test                   # builds, then runs the unit tests
+npm run serve              # serves the app at http://localhost:8080
+python3 test/e2e/run.py    # browser test; needs npm run serve, Playwright and Chrome
+```
+
+`npm run build` copies the shared code in `core` into the app and the email kit, then packages the kit into `app/kit` so the site can offer it as a download. The generated folders are gitignored.
+
+| Folder | Contents |
+|---|---|
+| `app` | The website: pages, styles, scripts and the self-hosted font |
+| `core` | Code shared by the app and the kit: search plan rules, the Apify and HasData clients, a small MCP client, and the merging and "what's new" logic |
+| `kit` | The email alerts project people download |
+| `test` | Unit tests, an MCP test against a server built with the official SDK, and the browser test |
+
+## How data is protected
+
+### Storage
+
+When someone first opens Sextant they choose what it keeps, and they can change it later.
+
+| Choice | Saved on the device | API keys |
+|---|---|---|
+| Nothing | Nothing | Held in memory, gone when the tab closes |
+| My search, not my keys (default) | Search plan and results | Held in memory, gone when the tab closes |
+| Everything, encrypted | A single encrypted record | Inside the encrypted record |
+
+The encrypted option derives a key from the person's passphrase with PBKDF2-HMAC-SHA256 (600,000 iterations and a random 16-byte salt). It then encrypts with AES-256-GCM, using a new 12-byte IV for every save. The key can't be exported from the browser's crypto API and is never written anywhere. A wrong passphrase, or data that has been altered, fails to decrypt.
+
+Sextant locks after 15 minutes without activity; the limit is adjustable. Locking discards the key, the decrypted data and everything the page was showing, including the search plan fields. Browsers slow down timers in background tabs, so the idle check also runs whenever the tab becomes visible again.
+
+"Clear keys" removes the keys at once. "Delete everything" deletes Sextant's database. On the lock screen, "Forgot it?" deletes the saved data so the person can start again.
+
+### More than one tab
+
+Each change to the storage settings carries an ID. Before saving, a tab checks that the stored ID still matches its own. If another tab has switched mode, changed the passphrase or deleted everything, the stale tab clears what it holds and asks to be reloaded rather than writing over the newer settings. Tabs also tell each other about changes as they happen, so a deletion in one tab takes the others straight back to setup.
+
+### The page itself
+
+- The Content Security Policy only allows scripts, styles and fonts from the site itself. Network requests can only go to `api.apify.com` and `mcp.hasdata.com`. There is no analytics, tracking, CDN or third-party font.
+- Trusted Types are enforced, and the code never builds HTML from strings. Job titles and descriptions come from scraped pages, so they are always inserted as plain text. A job link is only rendered if it's an absolute `https` address.
+- Stored data is validated field by field when it's loaded, so corrupted or tampered records can't break the page.
+- CSV exports are built in the browser. Any cell starting with `=`, `+`, `-` or `@`, even after leading spaces, gets an apostrophe in front so spreadsheet apps treat it as text, not a formula. A scraped job title can't run anything when the file is opened.
+- The app won't display inside another site's frame. On GitHub Pages this is done by the page's own script, because Pages can't send the header that does it.
+- API keys travel only in request headers, never in URLs. Outbound links send no referrer.
+- Search plans are cleaned before use: lengths are capped, there are at most 10 searches, and Indeed domains and Apify actor names must match an allowed pattern.
+
+### What it can't protect against
+
+Someone using the browser while Sextant is unlocked can see what it shows. So can a browser extension that has permission to read every page. A short passphrase can be guessed by someone who copies the browser's files, since PBKDF2 slows guessing down but doesn't stop it. Deleting data removes it from the browser's database, but the browser may leave traces on disk until that space is reused; full-disk encryption on the device covers this.
+
+### The email kit
+
+The kit has no npm dependencies, so a run downloads nothing beyond GitHub's own actions. Those actions are pinned to exact commits. The workflow starts with no permissions; the search job can only write to its own repository, and the dashboard job can only publish Pages. Keys and the email address are GitHub secrets, and the download never contains keys.
+
+## Before you launch
+
+Sextant's MCP client is tested against a server built with the official MCP SDK, but it hasn't been confirmed that HasData's real server accepts requests from a browser. If it refuses them, Sextant tells the person to switch Indeed to Apify. The email kit isn't affected because it runs on a server.
+
+The Apify actors used (`curious_coder/linkedin-jobs-scraper` and `misceres/indeed-scraper`) are maintained by third parties. If one changes the fields it returns, the mapping in `core/normalize.js` needs updating. Each person pays Apify for their own results, and a search that's still running when its tab is closed keeps running, and costing, on Apify.
+
+LinkedIn's terms of service prohibit scraping. The Apify actors read public job pages without logging in, but anyone using Sextant takes on that risk, and the privacy page says so.
+
+The interface uses Schibsted Grotesk, self-hosted under the SIL Open Font License (`app/fonts/OFL-LICENSE.txt`).

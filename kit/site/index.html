@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Sextant · job alerts</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="mark-frame" d="M16 4 L5 23 M16 4 L27 23" /><path class="mark-arc" d="M5 23 A22 22 0 0 0 27 23" /><path class="mark-index" d="M16 4 L19.8 25.7" /><circle class="mark-pivot" cx="16" cy="4" r="2" /></svg>
+        <h1>Sextant</h1>
+      </div>
+      <p class="stats" id="stats" aria-live="polite">Loading…</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="notice" id="notice" hidden></div>
+
+    <form class="controls" id="controls" role="search" aria-label="Filter jobs">
+      <label class="search">
+        <span class="sr">Search jobs</span>
+        <input type="search" id="q" placeholder="Filter by title, company or location" autocomplete="off" maxlength="100">
+      </label>
+
+      <fieldset class="seg" aria-label="Source">
+        <label><input type="radio" name="source" value="all" checked><span>All</span></label>
+        <label><input type="radio" name="source" value="indeed"><span>Indeed</span></label>
+        <label><input type="radio" name="source" value="linkedin"><span>LinkedIn</span></label>
+      </fieldset>
+
+      <label class="check"><input type="checkbox" id="newOnly"> New only</label>
+      <label class="check"><input type="checkbox" id="showClosed"> Closed</label>
+
+      <label class="sort">
+        <span class="sr">Sort</span>
+        <select id="sort">
+          <option value="posted">Newest posted</option>
+          <option value="found">Recently found</option>
+          <option value="company">Company A–Z</option>
+        </select>
+      </label>
+    </form>
+
+    <p class="count" id="count"></p>
+    <ol class="jobs" id="jobs"></ol>
+    <div class="empty" id="empty" hidden></div>
+  </main>
+
+  <footer class="wrap foot">
+    Updated each morning by your Sextant email alerts. Listings open the original posting on Indeed or LinkedIn. Before applying, you can check your CV against a job with <a href="https://jimliddle.github.io/screenguard-cv/" target="_blank" rel="noopener noreferrer">ScreenGuard CV</a>.
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

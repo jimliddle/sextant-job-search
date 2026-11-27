@@ -1,0 +1,7 @@
+node_modules/
+out/
+app/js/core/
+app/kit/
+kit/scripts/lib/core/
+kit/out/
+.DS_Store
