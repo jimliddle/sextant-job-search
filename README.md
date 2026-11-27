@@ -90,11 +90,9 @@ The kit has no npm dependencies, so a run downloads nothing beyond GitHub's own 
 
 ### Scraping
 
-Apify and HasData collect public job listings from Indeed and LinkedIn automatically, which is scraping. They do it logged out, through each person's own account with them. Apollo.io supplies job postings from its own data through its official API. Sextant itself collects nothing: it sends each person's searches to the services they choose and shows the results in their browser, and neither the site nor the email kit stores or republishes listings. The privacy page says this in plain terms, along with the fact that LinkedIn's and Indeed's terms prohibit scraping.
+Apify and HasData collect public job listings from Indeed and LinkedIn automatically, which is scraping. They do it logged out, through each person's own account with them. Apollo.io supplies job postings from its own data through its official API. Sextant itself collects nothing: it sends each person's searches to the services they choose and shows the results in their browser, and neither the site nor the email kit stores or republishes listings. The privacy page says this in plain terms, along with the fact that LinkedIn's and Indeed's terms prohibit scraping, so using these services is done at your own risk.
 
-## Before you launch
-
-Sextant's MCP client is tested against a server built with the official MCP SDK, but it hasn't been confirmed that HasData's real server accepts requests from a browser. The same goes for Apollo.io, and there are reports of Apollo refusing browser requests. Its company search also appears to need a paid Apollo plan or a free account registered with a work email. If either refuses them, Sextant tells the person to switch that source to Apify. The email kit isn't affected because it runs on a server.
+## Other Things To Know
 
 The Apify actors used (`curious_coder/linkedin-jobs-scraper` and `misceres/indeed-scraper`) are maintained by third parties. If one changes the fields it returns, the mapping in `core/normalize.js` needs updating. Each person pays Apify for their own results, and a search that's still running when its tab is closed keeps running, and costing, on Apify.
 
