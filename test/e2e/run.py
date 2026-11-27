@@ -34,6 +34,14 @@ def apify(route):
         ds = "ds-li" if "linkedin" in req.url else "ds-in"
         return route.fulfill(headers=CORS, body=json.dumps({"data": {"id": "run-" + ds, "status": "SUCCEEDED", "defaultDatasetId": ds}}))
     if "/datasets/ds-li/items" in req.url:
+        if flags.get("marks"):  # more jobs at the same company, an agency and an unnamed employer
+            extra = [
+                {"title": "Engineering Manager", "companyName": "Monzo", "location": "London", "link": "https://www.linkedin.com/jobs/view/4300000001", "postedAtRelative": "2 days ago"},
+                {"title": "Sales Executive", "companyName": "Hays", "location": "London", "link": "https://www.linkedin.com/jobs/view/4300000002", "postedAtRelative": "1 day ago"},
+                {"title": "Account Manager", "companyName": "Hays", "location": "Leeds", "link": "https://www.linkedin.com/jobs/view/4300000003", "postedAtRelative": "1 day ago"},
+                {"title": "Founding Engineer", "companyName": "A startup in London", "location": "London", "link": "https://www.linkedin.com/jobs/view/4300000004", "postedAtRelative": "3 days ago"},
+            ]
+            return route.fulfill(headers=CORS, body=json.dumps(linkedin + extra))
         if flags.get("li_changed"):  # the actor renamed its fields
             return route.fulfill(headers=CORS, body=json.dumps([{"job_name": "X", "job_link": f"https://www.linkedin.com/jobs/view/88888{i}"} for i in range(6)]))
         return route.fulfill(headers=CORS, body=json.dumps(linkedin))
@@ -574,6 +582,146 @@ with sync_playwright() as p:
     wp.screenshot(path=str(OUT / "24-unreadable-warning.png"))
     wctx.close()
     flags["li_changed"] = False
+
+    # Applied / rejected: drag, swipe, keys and the menu; company flags; corrections
+    flags["marks"] = True
+    xctx = b.new_context(viewport={"width": 1280, "height": 1000}, accept_downloads=True)
+    xctx.route("https://api.apify.com/**", apify)
+    xp = xctx.new_page()
+    popups = []
+    xctx.on("page", lambda pg_: popups.append(pg_))
+    xp.goto(URL)
+    xp.fill("#setup-apify", TOKEN); xp.fill("#setup-keywords", "Engineer")
+    xp.click("#setup-go")
+    expect(xp.locator("#jobs .job").first).to_be_visible(timeout=15000)
+    card = lambda t: xp.locator("#jobs .job-item", has=xp.locator(".title", has_text=t)).first
+    check(xp.locator("#swipe-hint").is_visible() and "Drag a job right" in xp.locator("#swipe-hint").inner_text(), "hint explains dragging on a computer")
+
+    def drag(t, dx):
+        card(t).scroll_into_view_if_needed()
+        box = card(t).bounding_box()
+        y = box["y"] + 24
+        x = box["x"] + box["width"] / 2
+        xp.mouse.move(x, y); xp.mouse.down()
+        for i in range(1, 11): xp.mouse.move(x + dx * i / 10, y + 2)
+        xp.mouse.up()
+        xp.wait_for_timeout(250)
+
+    monzo = "Senior Software Engineer, Payments"
+    drag(monzo, 220)
+    check("Applied" in card(monzo).locator(".badge-mark").inner_text(), "dragging right marks a job applied")
+    check(not popups, "dragging doesn't open the job link")
+    check("Application in progress here: Senior Software Engineer, Payments, applied" in card("Engineering Manager").inner_text(), "other job at the same company says an application is in progress")
+    check(not xp.locator("#swipe-hint").is_visible(), "hint goes once a job is marked")
+    drag(monzo, 40)
+    check(card(monzo).locator(".badge-mark.rejected").count() == 0, "a short drag does nothing")
+    drag(monzo, 220)
+    check(card(monzo).locator(".badge-mark.rejected").count() == 1 and "Rejected, applied" in card(monzo).inner_text(), "dragging right again marks it rejected")
+    check("Rejected here before: Senior Software Engineer, Payments" in card("Engineering Manager").inner_text(), "other job at the company says you were rejected")
+    drag(monzo, -220)
+    check(card(monzo).locator(".badge-mark:not(.rejected)").count() == 1, "dragging left goes back to applied")
+    drag(monzo, 220)  # rejected again for the rest of the test
+
+    # keyboard on an agency job
+    card("Sales Executive").locator(".title").focus()
+    xp.keyboard.press("ArrowRight")
+    check("Applied" in card("Sales Executive").inner_text() and "Posted by a recruitment agency" in card("Sales Executive").inner_text(), "arrow key marks applied; agency job says it isn't linked")
+    check("Application in progress" not in card("Account Manager").inner_text(), "agency jobs don't flag each other")
+    check(xp.evaluate("document.activeElement.classList.contains('title')"), "focus stays on the job after a key press")
+
+    # the menu, on a job with no named employer
+    card("Founding Engineer").locator(".job-more").click()
+    expect(xp.locator("#dlg-job")).to_be_visible()
+    check("doesn’t look like a company name" in xp.locator("#dlg-job-employer").inner_text(), "menu explains an unnamed employer isn't linked")
+    xp.click("#dlg-job-actions >> text=Mark as applied")
+    check("doesn’t name the employer" in card("Founding Engineer").inner_text(), "unnamed employer job is marked but not linked")
+
+    # corrections: Monzo is an agency after all, then let Sextant decide
+    card("Engineering Manager").locator(".job-more").click()
+    check("Sextant treats “Monzo” as the employer" in xp.locator("#dlg-job-employer").inner_text(), "menu says which company is the employer")
+    xp.click("#dlg-job-employer >> text=It’s a recruitment agency")
+    check("You’ve said “Monzo” is a recruitment agency" in xp.locator("#dlg-job-employer").inner_text(), "correction is shown in the menu")
+    check("Rejected here before" not in card("Engineering Manager").inner_text(), "after marking Monzo an agency, its jobs aren't linked")
+    xp.click("#dlg-job-employer >> text=Let Sextant decide")
+    xp.click("#dlg-job [data-close]")
+    check("Rejected here before" in card("Engineering Manager").inner_text(), "letting Sextant decide links them again")
+    card("Account Manager").locator(".job-more").click()
+    xp.click("#dlg-job-employer >> text=It’s the real employer")
+    xp.click("#dlg-job [data-close]")
+    check("Application in progress here: Sales Executive" in card("Account Manager").inner_text(), "saying Hays is the employer links its jobs")
+
+    # My applications, CSV, reload
+    xp.check("#applied-only")
+    titles = sorted(xp.locator("#jobs .title").all_inner_texts())
+    check(titles == sorted([monzo, "Sales Executive", "Founding Engineer"]), f"My applications shows only marked jobs ({titles})")
+    with xp.expect_download() as dl:
+        xp.click("#btn-csv")
+    import csv as _csv
+    rows = list(_csv.reader(io.StringIO(pathlib.Path(dl.value.path()).read_text(encoding="utf-8-sig"))))
+    hdr = rows[0]
+    mz = next(r for r in rows if r[0] == monzo)
+    check(mz[hdr.index("Status")] == "Rejected" and mz[hdr.index("Applied date")] and mz[hdr.index("Rejected date")], f"CSV has status and dates ({dict(zip(hdr, mz))})")
+    xp.uncheck("#applied-only")
+    xp.screenshot(path=str(OUT / "25-marks.png"), full_page=True)
+    xp.reload()
+    expect(xp.locator("#jobs .job").first).to_be_visible(timeout=10000)
+    check(card(monzo).locator(".badge-mark.rejected").count() == 1 and "Rejected here before" in card("Engineering Manager").inner_text(), "marks and flags survive a reload")
+
+    # Clear results keeps applications; the next search keeps their marks
+    xp.click("#btn-clear-results")
+    xp.click("#confirm-ok")
+    xp.wait_for_timeout(300)
+    left = sorted(xp.locator("#jobs .title").all_inner_texts())
+    check(left == sorted([monzo, "Sales Executive", "Founding Engineer"]), f"Clear results keeps jobs marked applied or rejected ({left})")
+    xp.click("#btn-keys"); xp.fill("#k-apify", TOKEN); xp.click("#k-save")  # this mode forgets keys on reload
+    xp.click("#run")
+    expect(xp.locator("#jobs .job-item", has=xp.locator(".title", has_text="Engineering Manager"))).to_be_visible(timeout=15000)
+    check("Rejected here before" in card("Engineering Manager").inner_text() and card(monzo).locator(".badge-mark.rejected").count() == 1, "marks carry through the next search")
+    xctx.close()
+
+    # Touch: a real swipe marks a job; a vertical scroll doesn't
+    tctx = b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+    tctx.route("https://api.apify.com/**", apify)
+    tp = tctx.new_page()
+    tp.goto(URL)
+    tp.fill("#setup-apify", TOKEN); tp.fill("#setup-keywords", "Engineer")
+    tp.click("#setup-go")
+    expect(tp.locator("#jobs .job").first).to_be_visible(timeout=15000)
+    check("Swipe a job right" in tp.locator("#swipe-hint").inner_text(), "hint says swipe on a phone")
+    cdp = tctx.new_cdp_session(tp)
+    def swipe(t, dx, dy=0):
+        it = tp.locator("#jobs .job-item", has=tp.locator(".title", has_text=t)).first
+        it.scroll_into_view_if_needed()
+        bx = it.bounding_box()
+        x0, y0 = bx["x"] + 60, bx["y"] + 30
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0}]})
+        for i in range(1, 11):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + dx * i / 10, "y": y0 + dy * i / 10}]})
+            tp.wait_for_timeout(16)
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        tp.wait_for_timeout(300)
+        return it
+    it = swipe("Staff Engineer", 0, -200)
+    check(it.locator(".badge-mark").count() == 0, "scrolling up and down doesn't mark a job")
+    it = swipe("Staff Engineer", 240)
+    check(it.locator(".badge-mark").count() == 1 and len(tctx.pages) == 1, "swiping right on a phone marks the job applied without opening it")
+    tp.screenshot(path=str(OUT / "26-marks-phone.png"))
+    tctx.close()
+
+    # "Nothing" mode warns that marks are forgotten
+    nctx = b.new_context(viewport={"width": 1280, "height": 900})
+    nctx.route("https://api.apify.com/**", apify)
+    np_ = nctx.new_page()
+    np_.goto(URL)
+    np_.click("label:has(input[name=setup-mode][value=none])")
+    np_.fill("#setup-apify", TOKEN); np_.fill("#setup-keywords", "Engineer")
+    np_.click("#setup-go")
+    expect(np_.locator("#jobs .job").first).to_be_visible(timeout=15000)
+    np_.locator("#jobs .job-more").first.click()
+    np_.click("#dlg-job-actions >> text=Mark as applied")
+    check("forgotten when you close the tab" in np_.locator("#toasts").inner_text(), "Nothing mode warns that marks are forgotten")
+    nctx.close()
+    flags["marks"] = False
 
     # Framed: the app must stay hidden
     f = b.new_context()

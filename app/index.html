@@ -294,6 +294,7 @@
             </div>
             <label class="toggle"><input type="checkbox" id="new-only"><span>New only</span></label>
             <label class="toggle"><input type="checkbox" id="show-closed"><span>Closed</span></label>
+            <label class="toggle"><input type="checkbox" id="applied-only"><span>My applications</span></label>
             <label class="sort"><span class="sr">Sort</span>
               <select id="sort">
                 <option value="posted">Newest posted</option>
@@ -303,6 +304,7 @@
             </label>
           </form>
 
+          <p class="hint swipe-hint" id="swipe-hint" hidden></p>
           <ol class="jobs" id="jobs" aria-label="Job results"></ol>
           <div class="empty" id="empty" hidden></div>
         </section>
@@ -341,6 +343,19 @@
         </span>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="dlg-job" aria-labelledby="dlg-job-title">
+    <div class="dlg">
+      <h2 id="dlg-job-title"></h2>
+      <p class="muted" id="dlg-job-sub"></p>
+      <p class="job-status-line" id="dlg-job-status"></p>
+      <div class="actions job-actions" id="dlg-job-actions"></div>
+      <hr>
+      <h3 class="dlg-sub">Employer</h3>
+      <div id="dlg-job-employer"></div>
+      <div class="actions"><button type="button" class="btn" data-close>Close</button></div>
+    </div>
   </dialog>
 
   <dialog id="dlg-privacy" aria-labelledby="dlg-privacy-title">

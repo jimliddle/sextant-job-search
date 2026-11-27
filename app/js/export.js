@@ -19,7 +19,7 @@ export function csvCell(value) {
 const day = (iso) => (iso ? iso.slice(0, 10) : '');
 
 export function toCsv(jobs, { isNew = () => false } = {}) {
-  const header = ['Title', 'Company', 'Location', 'Salary', 'Source', 'Also on', 'Posted', 'First found', 'Status', 'New since last viewed', 'Link'];
+  const header = ['Title', 'Company', 'Location', 'Salary', 'Source', 'Also on', 'Posted', 'First found', 'Listing', 'Status', 'Applied date', 'Rejected date', 'New since last viewed', 'Link'];
   const rows = jobs.map((j) => [
     j.title,
     j.company,
@@ -30,7 +30,10 @@ export function toCsv(jobs, { isNew = () => false } = {}) {
     j.postedAt ? day(j.postedAt) : j.postedText || '',
     day(j.firstSeen),
     j.active ? 'Open' : 'No longer listed',
-    isNew(j) ? 'Yes' : '',
+    { applied: 'Applied', rejected: 'Rejected' }[j.mark?.status] || '',
+    day(j.mark?.appliedAt),
+    day(j.mark?.rejectedAt),
+    isNew(j) && !j.mark ? 'Yes' : '',
     j.url,
   ]);
   // Byte order mark so Excel opens the file as UTF-8 (salaries in £, € and so on).

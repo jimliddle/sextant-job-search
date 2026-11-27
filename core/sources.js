@@ -258,7 +258,7 @@ export async function fetchLinkedInApollo(spec, apiKey, { signal, log = () => {}
       const data = await apolloFetch(`/organizations/${id}/job_postings?per_page=100&page=1`, apiKey, {}, signal);
       for (const p of data.organization_job_postings || []) {
         if (!titleMatches(p.title, search.keywords)) continue;
-        all.push({ ...p, _company: org.name || '' });
+        all.push({ ...p, _company: org.name || '', _industry: org.industry || '' });
         if (++kept >= li.maxResultsPerSearch) break;
       }
     }

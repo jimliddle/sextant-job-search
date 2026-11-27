@@ -75,4 +75,5 @@ function absorb(main, other) {
   if (!main.salary && other.salary) main.salary = other.salary;
   if (!main.postedAt && other.postedAt) main.postedAt = other.postedAt;
   if (!main.tags?.length && other.tags?.length) main.tags = other.tags;
+  if (other.agency) main.agency = true;
 }

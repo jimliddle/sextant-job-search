@@ -4,6 +4,7 @@ import './guard.js'; // must stay first: hides the app inside frames
 import { Session } from './session.js';
 import { WrongPassphraseError, checkPassphrase } from './vault.js';
 import { runSearch } from './core/pipeline.js';
+import { carryMarks } from './core/merge.js';
 import { sanitizeSpec, searchesToRun, LIMITS } from './core/spec.js';
 import { h, $, $$, extLink } from './dom.js';
 import { buildKit, downloadBytes } from './kit.js';
@@ -12,6 +13,7 @@ import { isNewSince, daysAgo, foundLabel, lastSeenLabel } from './labels.js';
 import { EXPERIENCE, INDUSTRIES, onlyJuniorLevels, describeRefine } from './core/refine.js';
 import { siteLabel, hash } from './core/normalize.js';
 import { checkKeys } from './core/check.js';
+import { employerOf, companyKey } from './core/employer.js';
 
 const COUNTRIES = [
   ['US', 'United States', 'www.indeed.com'], ['GB', 'United Kingdom', 'uk.indeed.com'], ['CA', 'Canada', 'ca.indeed.com'],
@@ -33,7 +35,7 @@ const SOURCE_NAME = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io
 const ISSUES_URL = 'https://github.com/jimliddle/sextant-job-search/issues';
 
 const S = new Session();
-const ui = { q: '', src: 'all', newOnly: false, showClosed: false, sort: 'posted' };
+const ui = { q: '', src: 'all', newOnly: false, showClosed: false, appliedOnly: false, sort: 'posted' };
 let running = null;
 let visibleJobs = []; // the list as currently filtered and sorted, for export
 
@@ -48,10 +50,12 @@ function show(view) {
 
 const narrow = () => matchMedia('(max-width: 960px)').matches;
 
-function toast(text) {
+function toast(text, ms = 3200) {
   const t = h('div', { class: 'toast', text });
-  $('#toasts').append(t);
-  setTimeout(() => t.remove(), 3200);
+  const box = $('#toasts');
+  while (box.children.length >= 2) box.firstElementChild.remove(); // keep the latest two
+  box.append(t);
+  setTimeout(() => t.remove(), ms);
 }
 
 function busy(btn, label) {
@@ -705,7 +709,8 @@ async function startSearch() {
   try {
     const result = await runSearch(spec, S.keys, S.history, { signal: running.signal, onSource });
     if (S.locked) return;
-    S.setHistory({ jobs: result.jobs, seen: result.seen, runAt: result.runAt, viewedThrough: S.history.viewedThrough, sources: result.sources });
+    // Marks changed while the search ran win over the copy the search started from.
+    S.setHistory({ ...S.history, jobs: carryMarks(result.jobs, S.history.jobs), seen: result.seen, runAt: result.runAt, sources: result.sources });
     // Save straight away: results that cost money to fetch shouldn't wait for the debounce.
     await S.saveNow().catch((e) => toast(`Couldn’t save results: ${e.message}`));
     renderResults();
@@ -744,6 +749,7 @@ function readToolbar() {
   ui.src = $('input[name="src"]:checked')?.value || 'all';
   ui.newOnly = $('#new-only').checked;
   ui.showClosed = $('#show-closed').checked;
+  ui.appliedOnly = $('#applied-only').checked;
   ui.sort = $('#sort').value;
   renderList();
 }
@@ -776,7 +782,7 @@ function markAllSeen() {
 function renderResults() {
   const hist = S.history;
   const open = hist.jobs.filter((j) => j.active).length;
-  const fresh = hist.jobs.filter(isNew).length;
+  const fresh = hist.jobs.filter((j) => isNew(j) && !j.mark).length;
   const sum = $('#summary');
   if (hist.runAt) {
     const parts = [h('strong', { text: open }), ' open, '];
@@ -809,36 +815,277 @@ function renderResults() {
   markViewed();
 }
 
-function jobRow(j) {
+/* ---------------- Applied and rejected ---------------- */
+
+const shortDate = (iso) => {
+  const d = new Date(iso);
+  const opts = { day: 'numeric', month: 'short' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString(undefined, opts);
+};
+const statusOf = (j) => j?.mark?.status || 'none';
+// What a swipe right (next) or left (back) does from each status.
+const NEXT = { none: 'applied', applied: 'rejected' };
+const BACK = { applied: 'none', rejected: 'applied' };
+const actionFor = (j, dir) => (dir > 0 ? NEXT : BACK)[statusOf(j)] || null;
+const ACTION_LABEL = {
+  right: { applied: 'Applied', rejected: 'Rejected' },
+  left: { none: 'Not applied', applied: 'Back to applied' },
+};
+const DONE_TOAST = { applied: 'Marked as applied', rejected: 'Marked as rejected', none: 'Status cleared' };
+const EMPLOYER_NOTE = {
+  agency: 'Posted by a recruitment agency, so other jobs aren’t linked.',
+  generic: 'The listing doesn’t name the employer, so other jobs aren’t linked.',
+  none: 'No employer named, so other jobs aren’t linked.',
+};
+
+/** Marked jobs grouped by employer, so other listings from the same company can say so. */
+function markContext() {
+  const employers = S.history.employers || {};
+  const byCompany = new Map();
+  for (const j of S.history.jobs) {
+    if (!j.mark) continue;
+    const e = employerOf(j, employers);
+    if (!e.key) continue;
+    if (!byCompany.has(e.key)) byCompany.set(e.key, []);
+    byCompany.get(e.key).push(j);
+  }
+  for (const list of byCompany.values()) list.sort((a, b) => b.mark.appliedAt.localeCompare(a.mark.appliedAt));
+  return { employers, byCompany };
+}
+
+function companyFlags(j, ctx) {
+  const e = employerOf(j, ctx.employers);
+  const lines = [];
+  if (e.key) {
+    const others = (ctx.byCompany.get(e.key) || []).filter((o) => o.key !== j.key);
+    const line = (status, lead) => {
+      const list = others.filter((o) => o.mark.status === status);
+      if (!list.length) return;
+      const more = list.length > 1 ? ` (and ${list.length - 1} more)` : '';
+      lines.push(h('span', { class: `flag ${status}`, text: `${lead}: ${list[0].title}, applied ${shortDate(list[0].mark.appliedAt)}${more}` }));
+    };
+    line('applied', 'Application in progress here');
+    line('rejected', 'Rejected here before');
+  } else if (j.mark) {
+    lines.push(h('span', { class: 'flag-note', text: EMPLOYER_NOTE[e.kind] }));
+  }
+  return lines.length ? h('div', { class: 'flags' }, lines) : null;
+}
+
+let forgetfulWarned = false;
+/** Set a job's status, keeping the date it was applied for. */
+function setMark(key, status, { focus = false } = {}) {
+  if (S.locked || S.stale) return;
+  const now = new Date().toISOString();
+  const jobs = S.history.jobs.map((j) => {
+    if (j.key !== key) return j;
+    const { mark, ...rest } = j;
+    if (status === 'none') return rest;
+    return { ...rest, mark: { status, appliedAt: mark?.appliedAt || now, rejectedAt: status === 'rejected' ? now : null } };
+  });
+  S.setHistory({ ...S.history, jobs });
+  S.saveNow().catch((e) => toast(`Couldn’t save: ${e.message}`));
+  renderList();
+  if (S.mode === 'none' && !forgetfulWarned && status !== 'none') {
+    forgetfulWarned = true;
+    toast('Sextant is set to remember nothing, so this is forgotten when you close the tab. You can change that under Storage.', 7000);
+  } else {
+    toast(DONE_TOAST[status]);
+  }
+  if (focus) $(`#jobs [data-key="${CSS.escape(key)}"] .title`)?.focus();
+}
+
+// The click that follows a drag can land on the redrawn card, so clicks just
+// after a swipe are ignored anywhere in the list.
+let swipeEndedAt = 0;
+document.addEventListener('click', (e) => {
+  if (Date.now() - swipeEndedAt < 150 && e.target.closest?.('#jobs')) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
+
+/** Swipe (or drag with a mouse) a card sideways to change its status. */
+function attachSwipe(item, card, key) {
+  const job = () => S.history.jobs.find((x) => x.key === key);
+  const label = $('.swipe-label', item);
+  let start = null;
+  let dragging = false;
+  let suppressClick = false;
+  const threshold = () => Math.min(110, card.offsetWidth * 0.3);
+  const reset = () => {
+    item.classList.remove('swiping', 'armed');
+    item.classList.add('settling');
+    card.style.transform = '';
+    delete item.dataset.swipe;
+    delete item.dataset.action;
+    setTimeout(() => item.classList.remove('settling'), 200);
+  };
+  card.addEventListener('pointerdown', (e) => {
+    if ((e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('button, .also a')) return;
+    start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    dragging = false;
+  });
+  card.addEventListener('pointermove', (e) => {
+    if (!start || e.pointerId !== start.id) return;
+    const mx = e.clientX - start.x;
+    const my = e.clientY - start.y;
+    if (!dragging) {
+      if (Math.abs(my) > 10 && Math.abs(my) >= Math.abs(mx)) return void (start = null); // scrolling
+      if (Math.abs(mx) < 10 || Math.abs(mx) < Math.abs(my) * 1.2) return;
+      dragging = true;
+      card.setPointerCapture?.(e.pointerId);
+      item.classList.add('swiping');
+    }
+    e.preventDefault();
+    const dir = mx > 0 ? 'right' : 'left';
+    const act = actionFor(job(), mx);
+    const dx = act ? mx : mx * 0.15; // nothing to do that way: resist
+    card.style.transform = `translateX(${dx}px)`;
+    item.dataset.swipe = dir;
+    item.dataset.action = act || '';
+    item.classList.toggle('armed', !!act && Math.abs(dx) >= threshold());
+    label.textContent = act ? ACTION_LABEL[dir][act] : '';
+  });
+  const finish = (e, cancelled) => {
+    if (!start || e.pointerId !== start.id) return;
+    start = null;
+    if (!dragging) return;
+    dragging = false;
+    suppressClick = true;
+    swipeEndedAt = Date.now();
+    setTimeout(() => (suppressClick = false), 150);
+    const act = item.dataset.action;
+    const armed = item.classList.contains('armed');
+    reset();
+    // Wait for the click that follows pointerup before redrawing the list.
+    if (!cancelled && act && armed) setTimeout(() => setMark(key, act), 0);
+  };
+  card.addEventListener('pointerup', (e) => finish(e, false));
+  card.addEventListener('pointercancel', (e) => finish(e, true));
+  // A drag shouldn't also open the job link.
+  card.addEventListener('click', (e) => {
+    if (!suppressClick) return;
+    e.preventDefault();
+    e.stopPropagation();
+    suppressClick = false;
+  }, true);
+  card.addEventListener('dragstart', (e) => e.preventDefault());
+  // Keyboard: arrow keys on a focused job do what a swipe would.
+  item.addEventListener('keydown', (e) => {
+    if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const act = actionFor(job(), e.key === 'ArrowRight' ? 1 : -1);
+    if (!act) return;
+    e.preventDefault();
+    setMark(key, act, { focus: true });
+  });
+}
+
+function jobRow(j, ctx) {
   const when = j.postedAt || j.firstSeen;
-  const li = h('li', { class: `job${j.active ? '' : ' closed'}${isNew(j) ? ' is-new' : ''}` });
-  li.append(
+  const card = h('div', { class: `job${j.active ? '' : ' closed'}${isNew(j) && !j.mark ? ' is-new' : ''}` });
+  const title = extLink(j.url, j.title, 'title');
+  title.draggable = false;
+  card.append(
     h('span', {
       class: 'age',
       title: `Posted ${j.postedAt ? daysAgo(j.postedAt) : j.postedText || 'date unknown'}`,
       'aria-label': `Posted ${j.postedAt ? daysAgo(j.postedAt) : j.postedText || 'date unknown'}`,
       text: shortAge(when),
     }),
-    extLink(j.url, j.title, 'title'),
+    title,
     h('div', { class: 'meta' },
       j.company ? h('span', { class: 'company', text: j.company }) : null,
       j.location ? h('span', { text: j.location }) : null,
       j.salary ? h('span', { text: j.salary }) : null
     )
   );
-  if (j.tags?.length) li.append(h('div', { class: 'tags' }, j.tags.slice(0, 4).map((t) => h('span', { class: 'tag-pill', text: t }))));
+  const flags = companyFlags(j, ctx);
+  if (flags) card.append(flags);
+  if (j.tags?.length) card.append(h('div', { class: 'tags' }, j.tags.slice(0, 4).map((t) => h('span', { class: 'tag-pill', text: t }))));
   const printable = extLink(j.url, j.url, 'print-url');
-  if (printable.href) li.append(printable);
+  if (printable.href) card.append(printable);
   const side = h('div', { class: 'side' });
-  if (isNew(j)) side.append(h('span', { class: 'badge-new', text: 'New' }));
-  else if (j.active) side.append(h('span', { class: 'found', text: foundLabel(j) }));
+  if (j.mark) {
+    side.append(h('span', {
+      class: `badge-mark ${j.mark.status}`,
+      text: j.mark.status === 'rejected' ? `Rejected, applied ${shortDate(j.mark.appliedAt)}` : `Applied ${shortDate(j.mark.appliedAt)}`,
+    }));
+  }
+  if (isNew(j) && !j.mark) side.append(h('span', { class: 'badge-new', text: 'New' }));
+  else if (j.active) { if (!j.mark) side.append(h('span', { class: 'found', text: foundLabel(j) })); }
   else side.append(h('span', { class: 'badge-closed', text: 'No longer listed' }), h('span', { class: 'found', text: lastSeenLabel(j) }));
   side.append(h('span', { class: 'via', text: `via ${SOURCE_NAME[j.source] || j.source}` }));
   const also = (j.alsoOn || []).map((a) => extLink(a.url, siteLabel(a.url)));
   if (also.length) side.append(h('span', { class: 'also' }, 'also on ', also.flatMap((el, i) => (i ? [', ', el] : [el]))));
-  li.append(side);
-  return li;
+  side.append(h('button', { type: 'button', class: 'job-more', 'aria-label': `Status and options for ${j.title}`, title: 'Status and options', text: '⋯', onclick: () => openJobMenu(j.key) }));
+  card.append(side);
+  const item = h('li', { class: 'job-item', dataset: { key: j.key } },
+    h('div', { class: 'swipe-bg', 'aria-hidden': 'true' }, h('span', { class: 'swipe-label' })),
+    card
+  );
+  attachSwipe(item, card, j.key);
+  return item;
 }
+
+/* The ⋯ menu: the same status changes as a swipe, plus correcting who the employer is. */
+let menuKey = null;
+function openJobMenu(key) {
+  menuKey = key;
+  renderJobMenu();
+  openDialog('dlg-job');
+}
+function renderJobMenu() {
+  const j = S.history.jobs.find((x) => x.key === menuKey);
+  if (!j) return $('#dlg-job').close();
+  const st = statusOf(j);
+  $('#dlg-job-title').textContent = j.title;
+  $('#dlg-job-sub').textContent = [j.company, j.location].filter(Boolean).join(', ');
+  $('#dlg-job-status').textContent = st === 'none' ? 'Not marked' : st === 'applied' ? `Applied ${shortDate(j.mark.appliedAt)}` : `Rejected, applied ${shortDate(j.mark.appliedAt)}`;
+  const act = (text, status, cls = 'btn') => h('button', { type: 'button', class: cls, text, onclick: () => { $('#dlg-job').close(); setMark(j.key, status, { focus: true }); } });
+  $('#dlg-job-actions').replaceChildren(...{
+    none: [act('Mark as applied', 'applied', 'btn primary')],
+    applied: [act('Mark as rejected', 'rejected', 'btn primary'), act('Not applied after all', 'none')],
+    rejected: [act('Back to applied', 'applied'), act('Clear status', 'none')],
+  }[st]);
+
+  const box = $('#dlg-job-employer');
+  const employers = S.history.employers || {};
+  const e = employerOf(j, employers);
+  const name = j.company;
+  const setEmployer = (value) => {
+    const next = { ...employers };
+    const k = companyKey(name);
+    if (value) next[k] = value;
+    else delete next[k];
+    S.setHistory({ ...S.history, employers: next });
+    S.saveNow().catch((err) => toast(`Couldn’t save: ${err.message}`));
+    renderJobMenu();
+    renderList();
+  };
+  const btn = (text, value) => h('button', { type: 'button', class: 'btn small', text, onclick: () => setEmployer(value) });
+  if (e.kind === 'none') {
+    box.replaceChildren(h('p', { text: 'This listing doesn’t name a company, so it can’t be linked to other jobs.' }));
+  } else if (e.overridden) {
+    box.replaceChildren(
+      h('p', { text: e.kind === 'employer' ? `You’ve said “${name}” is the real employer, so jobs there are linked.` : `You’ve said “${name}” is a recruitment agency, so its jobs aren’t linked.` }),
+      btn('Let Sextant decide', null)
+    );
+  } else if (e.kind === 'employer') {
+    box.replaceChildren(
+      h('p', { text: `Sextant treats “${name}” as the employer. Jobs you apply for here are noted on its other listings. This applies to every listing from “${name}”.` }),
+      btn('It’s a recruitment agency', 'agency')
+    );
+  } else {
+    box.replaceChildren(
+      h('p', { text: e.kind === 'agency' ? `“${name}” looks like a recruitment agency, so its jobs aren’t linked to each other.` : `“${name}” doesn’t look like a company name, so its jobs aren’t linked.` }),
+      btn('It’s the real employer', 'employer')
+    );
+  }
+}
+// If another tab or a search changes the jobs while the menu is open, keep it current.
+$('#dlg-job').addEventListener('close', () => (menuKey = null));
 
 function renderList() {
   const hist = S.history;
@@ -850,7 +1097,9 @@ function renderList() {
   };
   const list = hist.jobs
     .filter((j) => {
-      if (!ui.showClosed && !j.active) return false;
+      if (ui.appliedOnly) {
+        if (!j.mark) return false; // your applications show even once the posting has gone
+      } else if (!ui.showClosed && !j.active) return false;
       if (ui.src !== 'all' && j.source !== ui.src && !(j.alsoOn || []).some((a) => a.source === ui.src)) return false;
       if (ui.newOnly && !isNew(j)) return false;
       if (terms.length) {
@@ -862,7 +1111,11 @@ function renderList() {
     .sort(order[ui.sort] || order.posted);
 
   visibleJobs = list;
-  $('#jobs').replaceChildren(...list.map(jobRow));
+  const ctx = markContext();
+  $('#jobs').replaceChildren(...list.map((j) => jobRow(j, ctx)));
+  const hint = $('#swipe-hint');
+  hint.hidden = !list.length || hist.jobs.some((j) => j.mark);
+  hint.textContent = `${matchMedia('(pointer: coarse)').matches ? 'Swipe' : 'Drag'} a job right to mark it applied, and right again if you’re rejected. ${matchMedia('(pointer: coarse)').matches ? 'Swipe' : 'Drag'} left to undo, or use the ⋯ button.`;
   $('#toolbar').hidden = !hist.jobs.length;
   $('#export').hidden = !list.length;
   $('#btn-clear-results').hidden = !hist.jobs.length;
@@ -881,7 +1134,10 @@ function renderList() {
   } else if (!hist.jobs.length) {
     empty.replaceChildren(h('strong', { text: 'Nothing matched your plan' }), h('p', { text: 'Try broader keywords, another location, or a longer posting window.' }));
   } else {
-    empty.replaceChildren(h('strong', { text: 'No jobs match these filters' }), h('p', { text: 'Clear the filter box or switch off New only.' }));
+    empty.replaceChildren(
+      h('strong', { text: ui.appliedOnly && !hist.jobs.some((j) => j.mark) ? 'No applications yet' : 'No jobs match these filters' }),
+      h('p', { text: ui.appliedOnly && !hist.jobs.some((j) => j.mark) ? 'Swipe a job right, or use its ⋯ button, to mark it as applied.' : 'Clear the filter box or switch off New only.' })
+    );
   }
 }
 
@@ -892,6 +1148,7 @@ function filterDescription() {
   if (ui.src !== 'all') parts.push(`${SOURCE_NAME[ui.src]} only`);
   if (ui.newOnly) parts.push('new jobs only');
   if (ui.showClosed) parts.push('including jobs no longer listed');
+  if (ui.appliedOnly) parts.push('jobs I’ve applied for only');
   if (ui.q) parts.push(`matching "${ui.q}"`);
   return parts.join(', ');
 }
@@ -1060,11 +1317,11 @@ $('#btn-lock').addEventListener('click', () => S.lock());
 async function clearResults() {
   const ok = await confirmDialog({
     title: 'Clear your results?',
-    body: 'Saved jobs and the record of which ones you’ve seen are removed from this device. Your search plan and keys stay. The next search treats every job as new.',
+    body: 'Jobs and the record of which ones you’ve seen are removed from this device. Jobs you’ve marked as applied or rejected stay, and so do your search plan and keys. The next search treats every other job as new.',
     ok: 'Clear results',
   });
   if (!ok) return;
-  S.clearHistory();
+  S.clearResults();
   await S.saveNow().catch((e) => toast(`Couldn’t save: ${e.message}`));
   baseline = null;
   $('#q').value = '';

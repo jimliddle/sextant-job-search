@@ -3,6 +3,8 @@
 // { key, source, title, company, location, url, postedAt, postedText, salary, tags }
 
 const MAX_FIELD = 300;
+// LinkedIn and Apollo give the poster's industry; agencies list themselves under staffing or recruiting.
+const AGENCY_INDUSTRY = /staffing|recruit/i;
 
 /** Trim, collapse whitespace, cap length. Returns '' for non-strings. */
 export function clean(value, max = MAX_FIELD) {
@@ -188,6 +190,8 @@ function finish(job) {
     tags: (job.tags || []).map((t) => clean(t, 40)).filter(Boolean).slice(0, 6),
     _text: clean(`${job.title} ${job.description || ''}`, 4000).toLowerCase(),
   };
+  // The listing says the poster is a recruitment agency, so the company isn't the employer.
+  if (typeof job.industry === 'string' && AGENCY_INDUSTRY.test(job.industry)) out.agency = true;
   return out;
 }
 
@@ -240,6 +244,7 @@ export function fromApifyLinkedIn(item, now) {
     salary,
     tags,
     description: item.descriptionText || item.description,
+    industry: [item.industries, item.companyIndustry, item.industry].flat().filter((v) => typeof v === 'string').join(', '),
   });
 }
 
@@ -256,6 +261,7 @@ export function fromApollo(item, now) {
     source: onLinkedIn ? 'linkedin' : 'apollo',
     title: item.title,
     company: item._company,
+    industry: item._industry,
     location: place,
     rawUrl: item.url,
     postedAt: parsePostedDate(item.posted_at, now) || parsePostedDate(item.last_seen_at, now),

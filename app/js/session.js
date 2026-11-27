@@ -10,7 +10,8 @@ import { deriveKey, seal, unseal, randomBytes, KDF_ITERATIONS } from './vault.js
 import { defaultSpec, sanitizeSpec } from './core/spec.js';
 
 // viewedThrough: the latest search whose results the user has actually seen on screen.
-const emptyHistory = () => ({ jobs: [], seen: {}, runAt: null, viewedThrough: null, sources: [] });
+// employers: the person's corrections, { [companyKey]: 'agency' | 'employer' }.
+const emptyHistory = () => ({ jobs: [], seen: {}, runAt: null, viewedThrough: null, sources: [], employers: {} });
 const emptyKeys = () => ({ apify: '', hasdata: '', apollo: '' });
 
 function cleanKeys(k = {}) {
@@ -47,7 +48,24 @@ function cleanJob(j) {
     firstSeen: iso(j.firstSeen),
     lastSeen: iso(j.lastSeen),
     active: j.active === true,
+    ...(j.agency === true ? { agency: true } : {}),
+    ...(cleanMark(j.mark) ? { mark: cleanMark(j.mark) } : {}),
   };
+}
+
+/** { status: 'applied' | 'rejected', appliedAt, rejectedAt } or null. */
+function cleanMark(m) {
+  if (!m || typeof m !== 'object' || !['applied', 'rejected'].includes(m.status) || !iso(m.appliedAt)) return null;
+  return { status: m.status, appliedAt: m.appliedAt, rejectedAt: m.status === 'rejected' ? iso(m.rejectedAt) : null };
+}
+
+const MAX_EMPLOYERS = 500;
+function cleanEmployers(e) {
+  const out = {};
+  if (e && typeof e === 'object') {
+    for (const [k, v] of Object.entries(e).slice(0, MAX_EMPLOYERS)) if (typeof k === 'string' && k && (v === 'agency' || v === 'employer')) out[k.slice(0, 160)] = v;
+  }
+  return out;
 }
 
 function cleanHistory(h) {
@@ -57,7 +75,8 @@ function cleanHistory(h) {
     for (const [k, v] of Object.entries(h.seen).slice(0, MAX_SEEN)) if (typeof k === 'string' && iso(v)) seen[k.slice(0, 40)] = v;
   }
   return {
-    jobs: (Array.isArray(h.jobs) ? h.jobs : []).slice(0, MAX_JOBS).map(cleanJob).filter(Boolean),
+    jobs: capJobs((Array.isArray(h.jobs) ? h.jobs : []).map(cleanJob).filter(Boolean)),
+    employers: cleanEmployers(h.employers),
     seen,
     runAt: iso(h.runAt),
     viewedThrough: iso(h.viewedThrough),
@@ -65,6 +84,13 @@ function cleanHistory(h) {
       .filter((x) => x && SOURCES.has(x.source))
       .map((x) => ({ source: x.source, ok: x.ok === true, error: txt(x.error, 300) || null, warning: txt(x.warning, 400) || null })),
   };
+}
+
+/** At most MAX_JOBS jobs, never dropping ones the person has marked. */
+function capJobs(jobs) {
+  if (jobs.length <= MAX_JOBS) return jobs;
+  let room = MAX_JOBS - jobs.filter((j) => j.mark).length;
+  return jobs.filter((j) => j.mark || room-- > 0);
 }
 
 export class Session extends EventTarget {
@@ -285,8 +311,10 @@ export class Session extends EventTarget {
     this.save();
   }
 
-  clearHistory() {
-    this.history = emptyHistory();
+  /** Clear results, keeping jobs marked applied or rejected and employer corrections. */
+  clearResults() {
+    const kept = this.history.jobs.filter((j) => j.mark);
+    this.history = { ...emptyHistory(), jobs: kept, employers: this.history.employers };
     this.save();
   }
 
