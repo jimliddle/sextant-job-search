@@ -1,9 +1,9 @@
 // One search run, shared by the browser app and the automation kit:
 // fetch from each enabled source, normalize, filter, dedupe, merge with history.
-import { fromHasData, fromApifyIndeed, fromApifyLinkedIn } from './normalize.js';
+import { fromHasData, fromApifyIndeed, fromApifyLinkedIn, fromApollo } from './normalize.js';
 import { applyFilters, dedupe } from './filters.js';
 import { merge } from './merge.js';
-import { fetchIndeedApify, fetchIndeedHasData, fetchLinkedIn } from './sources.js';
+import { fetchIndeedApify, fetchIndeedHasData, fetchLinkedIn, fetchLinkedInApollo } from './sources.js';
 
 /**
  * @param {object} spec      sanitized spec
@@ -28,10 +28,14 @@ export async function runSearch(spec, keys, history, opts = {}) {
     });
   }
   if (spec.linkedin.enabled) {
+    const apollo = spec.linkedin.provider === 'apollo';
     tasks.push({
       source: 'linkedin',
-      normalize: fromApifyLinkedIn,
-      run: () => (f.linkedin || fetchLinkedIn)(spec, keys.apify, { signal: opts.signal, log: opts.log }),
+      also: apollo ? ['apollo'] : [], // Apollo results that link elsewhere are labelled 'apollo'
+      normalize: apollo ? fromApollo : fromApifyLinkedIn,
+      run: apollo
+        ? () => (f.linkedinApollo || fetchLinkedInApollo)(spec, keys.apollo, { signal: opts.signal, log: opts.log, now })
+        : () => (f.linkedin || fetchLinkedIn)(spec, keys.apify, { signal: opts.signal, log: opts.log }),
     });
   }
   if (!tasks.length) throw new Error('Turn on at least one source.');
@@ -63,6 +67,7 @@ export async function runSearch(spec, keys, history, opts = {}) {
     const t = tasks[i];
     if (r.status === 'rejected') {
       failed.add(t.source);
+      for (const extra of t.also || []) failed.add(extra);
       errors[t.source] = r.reason?.message || String(r.reason);
       return;
     }
@@ -72,7 +77,7 @@ export async function runSearch(spec, keys, history, opts = {}) {
       if (job) found.push(job);
     }
   });
-  if (failed.size === tasks.length) {
+  if (results.every((r) => r.status === 'rejected')) {
     const err = new Error(Object.values(errors)[0] || 'Every source failed');
     err.errors = errors;
     throw err;
@@ -88,7 +93,7 @@ export async function runSearch(spec, keys, history, opts = {}) {
   return {
     ...merged,
     runAt: now.toISOString(),
-    sources: tasks.map((t) => ({ source: t.source, ok: !failed.has(t.source), error: errors[t.source] || null })),
+    sources: tasks.map((t) => ({ source: t.source, provider: t.source === 'linkedin' ? spec.linkedin.provider : spec.indeed.provider, ok: !failed.has(t.source), error: errors[t.source] || null })),
     rawCount: found.length,
   };
 }

@@ -9,9 +9,10 @@ It all runs in your GitHub account. Your API keys and email address are stored t
 | Service | What it's for | Cost |
 |---|---|---|
 | GitHub | Runs the daily search with GitHub Actions | The free allowance is far more than this needs |
-| [Apify](https://console.apify.com/settings/integrations) | LinkedIn (the only way Sextant can search it), and Indeed unless you use HasData | Paid per result from your Apify credit |
-| [HasData](https://hasdata.com/) | Indeed, only if `indeed.provider` is `"hasdata"` | Free for about 100 Indeed requests a month |
-| [Resend](https://resend.com/api-keys) | Sending the email | Free tier |
+| [Apify](https://console.apify.com/sign-up) | LinkedIn unless you use Apollo.io, and Indeed unless you use HasData | Paid per result from your Apify credit |
+| [HasData](https://app.hasdata.com/sign-up) | Indeed, only if `indeed.provider` is `"hasdata"` | Free for about 100 Indeed requests a month |
+| [Apollo.io](https://app.apollo.io/#/signup) | LinkedIn, only if `linkedin.provider` is `"apollo"` | About 11 Apollo credits per search; needs a paid plan or a free account on a work email |
+| [Resend](https://resend.com/signup) | Sending the email | Free tier |
 
 In Apify, open [curious_coder/linkedin-jobs-scraper](https://apify.com/curious_coder/linkedin-jobs-scraper) once and accept its terms. If you search Indeed through Apify, do the same for [misceres/indeed-scraper](https://apify.com/misceres/indeed-scraper).
 
@@ -29,9 +30,10 @@ Resend will only send from a domain you've verified with them. While you're test
 
    | Secret | Value |
    |---|---|
-   | `APIFY_TOKEN` | Needed if you search LinkedIn, or Indeed through Apify. A token made just for this, with an expiry date, is safest. |
-   | `HASDATA_API_KEY` | Only needed if you use HasData for Indeed |
-   | `RESEND_API_KEY` | Your Resend API key |
+   | `APIFY_TOKEN` | Needed if you use Apify. [Get it here](https://console.apify.com/settings/integrations). A token made just for this, with an expiry date, is safest. |
+   | `HASDATA_API_KEY` | Only needed if you use HasData for Indeed. It's on your [HasData dashboard](https://app.hasdata.com/). |
+| `APOLLO_API_KEY` | Only needed if you use Apollo.io for LinkedIn. [How to create one](https://docs.apollo.io/docs/create-api-key); a scoped key needs `mixed_companies/search` and `organizations/job_postings`. |
+   | `RESEND_API_KEY` | Your Resend API key, from the [API keys page](https://resend.com/api-keys) |
    | `EMAIL_TO` | Where alerts should go. Separate several addresses with commas. |
    | `EMAIL_FROM` | The sender, for example `Sextant <alerts@yourdomain.com>` |
 
@@ -61,6 +63,8 @@ Edit `config/search.json`, or change your plan in Sextant and download the kit a
 | `filters.includeAny` | If set, keeps only jobs that mention at least one of these words |
 | `filters.maxAgeDays` | Ignores postings older than this many days |
 | `indeed.provider` | `"apify"` or `"hasdata"` |
+| `linkedin.provider` | `"apify"` or `"apollo"` |
+| `linkedin.apolloCompaniesPerSearch` | With Apollo, how many hiring companies to check per search (each costs a credit) |
 | `indeed.country`, `indeed.domain` | Which Indeed site to search, such as `GB` and `uk.indeed.com` |
 | `indeed.maxResultsPerSearch`, `linkedin.maxResultsPerSearch` | The most results to fetch per search. This also caps what Apify charges. |
 | `linkedin.postedWithinDays` | Only LinkedIn jobs posted in the last this-many days |

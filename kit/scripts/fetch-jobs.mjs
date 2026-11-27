@@ -4,6 +4,7 @@
 // Secrets (GitHub Actions → Settings → Secrets and variables → Actions):
 //   APIFY_TOKEN       LinkedIn, and Indeed when indeed.provider = "apify"
 //   HASDATA_API_KEY   Indeed when indeed.provider = "hasdata"
+//   APOLLO_API_KEY    LinkedIn when linkedin.provider = "apollo"
 //   RESEND_API_KEY, EMAIL_TO, EMAIL_FROM
 // Variables: SITE_URL (optional, linked from the email)
 // Local testing: MOCK=1 uses test/fixtures and never sends email; DRY_RUN=1 skips sending.
@@ -48,7 +49,7 @@ async function main() {
 
   const fixture = (name) => async () => readJson(join(P.fixtures, `${name}.json`), []);
   const fetchers = MOCK
-    ? { indeedApify: fixture('indeed-apify'), indeedHasData: fixture('indeed-hasdata'), linkedin: fixture('linkedin-apify') }
+    ? { indeedApify: fixture('indeed-apify'), indeedHasData: fixture('indeed-hasdata'), linkedin: fixture('linkedin-apify'), linkedinApollo: fixture('linkedin-apollo') }
     : undefined;
 
   const prevSite = await readJson(P.site, { jobs: [] });
@@ -57,7 +58,7 @@ async function main() {
 
   const result = await runSearch(
     spec,
-    { apify: env.APIFY_TOKEN, hasdata: env.HASDATA_API_KEY },
+    { apify: env.APIFY_TOKEN, hasdata: env.HASDATA_API_KEY, apollo: env.APOLLO_API_KEY },
     { jobs: prevSite.jobs, seen },
     { now, fetchers, log, retention: cfg.retention }
   );

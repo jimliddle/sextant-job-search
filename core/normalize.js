@@ -171,3 +171,26 @@ export function fromApifyLinkedIn(item, now) {
     description: item.descriptionText || item.description,
   });
 }
+
+/**
+ * Apollo.io organization job postings: id, title, url, city, state, country, posted_at, last_seen_at.
+ * The company comes from the organization search (attached as _company). Apollo's links
+ * often point at a company careers site, so the source follows where the link goes.
+ */
+export function fromApollo(item, now) {
+  const u = safeHttpsUrl(item.url);
+  const onLinkedIn = !!u && u.hostname.toLowerCase().endsWith('linkedin.com');
+  const place = [item.city, item.state, item.country].filter((v) => typeof v === 'string' && v.trim()).join(', ');
+  return finish({
+    source: onLinkedIn ? 'linkedin' : 'apollo',
+    title: item.title,
+    company: item._company,
+    location: place,
+    rawUrl: item.url,
+    postedAt: parsePostedDate(item.posted_at, now) || parsePostedDate(item.last_seen_at, now),
+    postedText: '',
+    salary: '',
+    tags: [],
+    description: '',
+  });
+}

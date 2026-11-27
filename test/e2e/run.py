@@ -58,6 +58,23 @@ def hasdata(route):
     body = "event: message\ndata: " + json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\n\n"
     route.fulfill(status=200, headers={**h, "content-type": "text/event-stream"}, body=body)
 
+APOLLO_KEY = "apollo_TESTKEY"
+def apollo(route):
+    req = route.request
+    if req.method == "OPTIONS":
+        return route.fulfill(status=204, headers=CORS)
+    calls.setdefault("apollo", []).append((req.method, req.url, req.headers.get("x-api-key")))
+    if req.headers.get("x-api-key") != APOLLO_KEY:
+        return route.fulfill(status=401, headers=CORS, body=json.dumps({"error": "Invalid access credentials."}))
+    if "/mixed_companies/search" in req.url:
+        return route.fulfill(headers=CORS, body=json.dumps({"organizations": [{"id": "5e66b6381e05b4008c8331b8", "name": "Octopus Energy"}, {"id": "5e66b6381e05b4008c8331b9", "name": "Example Ltd"}]}))
+    if "5e66b6381e05b4008c8331b8/job_postings" in req.url:
+        return route.fulfill(headers=CORS, body=json.dumps({"organization_job_postings": [
+            {"id": "a", "title": "Senior Designer", "url": "https://www.linkedin.com/jobs/view/4100000001", "city": "London", "state": None, "country": "United Kingdom", "posted_at": "2026-11-25T00:00:00Z"},
+            {"id": "b", "title": "Finance Manager", "url": "https://www.linkedin.com/jobs/view/4100000002", "country": "United Kingdom"}]}))
+    return route.fulfill(headers=CORS, body=json.dumps({"organization_job_postings": [
+        {"id": "c", "title": "Product Designer", "url": "https://careers.example.com/jobs/123", "city": "Leeds", "country": "United Kingdom", "posted_at": "2026-11-26T00:00:00Z"}]}))
+
 def idb(page):
     return page.evaluate("""() => new Promise((res) => {
       const r = indexedDB.open('sextant'); r.onsuccess = () => { const db = r.result;
@@ -239,7 +256,7 @@ with sync_playwright() as p:
     check(set(store) == {"meta", "plain"} and TOKEN not in json.dumps(store) and "hd_key" not in json.dumps(store), f"session mode stores plan but no keys ({sorted(store)})")
     page.reload()
     expect(page.locator("#view-app")).to_be_visible()
-    check(page.locator("#run").is_disabled() and "Apify token" in page.locator("#run-hint").inner_text(), "keys gone after reload in session mode")
+    check(page.locator("#run").is_disabled() and "under Keys" in page.locator("#run-hint").inner_text(), "keys gone after reload in session mode")
     check(page.locator("#jobs .job").count() > 0, "results kept in session mode")
     check(page.locator("#privacy-label").inner_text() == "Keys forgotten on close", "status chip shows mode")
 
@@ -351,8 +368,53 @@ with sync_playwright() as p:
     check(len(calls["apify"]) == apify_calls_before, "HasData-only search makes no Apify calls")
     check(not hp.locator("#s-linkedin").is_checked() and not hp.locator("#run").is_disabled(), "plan has LinkedIn off and Run stays available")
     hp.check("#s-linkedin")
-    check(hp.locator("#run").is_disabled() and "LinkedIn needs an Apify token" in hp.locator("#run-hint").inner_text(), "turning LinkedIn on asks for an Apify token")
+    check(hp.locator("#run").is_disabled() and "LinkedIn with Apify needs an Apify token" in hp.locator("#run-hint").inner_text(), "turning LinkedIn on asks for an Apify token")
     hctx.close()
+
+    # Apollo.io for LinkedIn, HasData for Indeed: no Apify token at all
+    actx = b.new_context(viewport={"width": 1280, "height": 900})
+    apify_before = len(calls["apify"])
+    actx.route("https://api.apify.com/**", apify)
+    actx.route("https://mcp.hasdata.com/**", hasdata)
+    actx.route("https://api.apollo.io/**", apollo)
+    ap = actx.new_page()
+    aerrs = []
+    ap.on("console", lambda m: m.type == "error" and aerrs.append(m.text))
+    ap.goto(URL)
+    check("Your job search, kept on your device" not in ap.locator("#view-setup").inner_text() and ap.locator("#view-setup h1.sr").count() == 1 and "configured below" in ap.locator(".lede").inner_text() and ap.locator(".lede a[href='https://github.com/jimliddle/sextant-job-search']").count() == 1, "setup intro has no heading and links to the repo")
+    ap.click("label:has(input[name=setup-provider][value=hasdata])")
+    ap.click("label:has(input[name=setup-li-provider][value=apollo])")
+    check(not ap.locator("#setup-apify-field").is_visible() and ap.locator("#setup-apollo-field").is_visible() and ap.locator("#setup-hasdata-field").is_visible(), "HasData + Apollo: only those two key fields shown")
+    links = ap.eval_on_selector_all("#view-setup a[target=_blank]", "els => els.map(e => e.href)")
+    check(all(u in links for u in ["https://app.hasdata.com/sign-up", "https://app.apollo.io/#/signup", "https://docs.apollo.io/docs/create-api-key"]), "setup links to provider sign-up and key pages")
+    ap.fill("#setup-hasdata", "hd_key"); ap.fill("#setup-keywords", "Designer")
+    ap.click("#setup-go")
+    check("Apollo.io API key" in ap.locator("#setup-error").inner_text(), "missing Apollo key is named")
+    ap.fill("#setup-apollo", APOLLO_KEY)
+    ap.screenshot(path=str(OUT / "13-apollo-setup.png"), full_page=True)
+    ap.click("#setup-go")
+    expect(ap.locator("#jobs .job", has_text="Senior Designer")).to_be_visible(timeout=15000)
+    check(ap.locator("#jobs .job", has_text="Product Designer").count() == 1 and ap.locator("#jobs .job", has_text="Finance Manager").count() == 0, "Apollo results filtered by job title")
+    via = ap.eval_on_selector_all("#jobs .job", "els => els.map(e => e.querySelector('.title').textContent + ' | ' + e.querySelector('.via').textContent)")
+    check("Senior Designer | via LinkedIn" in via and "Product Designer | via Apollo.io" in via, f"Apollo results labelled by where they link ({via})")
+    check(len(calls["apify"]) == apify_before, "no Apify calls when Apify isn't chosen")
+    check(any(m == "POST" and "mixed_companies/search" in u and k == APOLLO_KEY for m, u, k in calls.get("apollo", [])), "Apollo called with x-api-key header")
+    check("Apollo credits" in ap.locator("#run-hint").inner_text(), "run hint shows Apollo credit estimate")
+    check(ap.input_value("#s-linkedin-provider") == "apollo" and ap.locator("#s-linkedin-companies-field").is_visible(), "plan shows Apollo options")
+    ap.screenshot(path=str(OUT / "14-apollo-results.png"))
+    # Clear data from the header
+    ap.click("#btn-clear-data")
+    ap.click("#confirm-ok")
+    expect(ap.locator("#view-setup")).to_be_visible()
+    check("sextant" not in ap.evaluate("indexedDB.databases().then(d => d.map(x => x.name))"), "header Clear data deletes the database")
+    # About and privacy pages
+    ap.goto(URL + "about.html")
+    check("How did Sextant come about?" in ap.locator("h1").inner_text() and ap.locator("a[href='https://github.com/jimliddle/screenguard-cv']").count() == 1, "about page with repo links")
+    ap.goto(URL + "privacy.html")
+    body = ap.locator("main").inner_text()
+    check("api.apollo.io" in body and "Email alerts don't work if you use this site" in body, "privacy page mentions Apollo and email alerts")
+    check(not aerrs, f"no console errors in Apollo flow {aerrs[:3]}")
+    actx.close()
 
     # Framed: the app must stay hidden
     f = b.new_context()

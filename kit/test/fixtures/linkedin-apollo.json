@@ -1,0 +1,24 @@
+[
+ {
+  "id": "jp1",
+  "title": "Senior Software Engineer, Platform",
+  "url": "https://www.linkedin.com/jobs/view/4100000001",
+  "city": "London",
+  "state": null,
+  "country": "United Kingdom",
+  "posted_at": "2026-11-25T00:00:00.000+00:00",
+  "last_seen_at": "2026-11-27T00:00:00.000+00:00",
+  "_company": "Octopus Energy"
+ },
+ {
+  "id": "jp2",
+  "title": "Senior Software Engineer",
+  "url": "https://careers.example.com/jobs/123",
+  "city": "London",
+  "state": null,
+  "country": "United Kingdom",
+  "posted_at": "2026-11-24T00:00:00.000+00:00",
+  "last_seen_at": "2026-11-27T00:00:00.000+00:00",
+  "_company": "Example Ltd"
+ }
+]

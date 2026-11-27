@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://api.apify.com https://mcp.hasdata.com; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://api.apify.com https://mcp.hasdata.com https://api.apollo.io; manifest-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Sextant searches Indeed and LinkedIn with your own API keys. Your keys, searches and results stay in your browser.">
   <meta name="color-scheme" content="light dark">
@@ -34,6 +34,7 @@
         </button>
         <button type="button" class="btn ghost" id="btn-keys" aria-haspopup="dialog">Keys</button>
         <button type="button" class="btn ghost" id="btn-lock" hidden>Lock</button>
+        <button type="button" class="btn ghost danger-text" id="btn-clear-data" title="Delete everything Sextant has saved in this browser">Clear data</button>
       </nav>
     </div>
     <div class="scale" id="scale" aria-hidden="true"><span class="scale-index"></span></div>
@@ -49,8 +50,8 @@
     <section class="view" id="view-setup" hidden>
       <div class="setup">
         <header class="setup-head">
-          <h1>Your job search, kept on your device.</h1>
-          <p class="lede">Sextant searches Indeed and LinkedIn using your own API keys. Your keys, searches and results stay in this browser, and nothing is sent to us.</p>
+          <h1 class="sr">Set up Sextant</h1>
+          <p class="lede">Sextant searches Indeed and LinkedIn using API keys that can be configured below. All keys, searches and results stay in the client browser, and nothing is stored server-side. You can also just go to the <a href="https://github.com/jimliddle/sextant-job-search" target="_blank" rel="noopener noreferrer">GitHub repo</a> and host and run this yourself.</p>
         </header>
 
         <form id="setup-form" class="setup-steps" novalidate>
@@ -70,21 +71,31 @@
 
           <fieldset class="step">
             <legend><span class="step-n">2</span>Choose where to search</legend>
-            <p class="hint step-intro">Sextant uses your own accounts with these services. Indeed can be searched with Apify or HasData. LinkedIn is only available through Apify.</p>
+            <p class="hint step-intro">Sextant uses your own accounts with these services. Indeed can be searched with Apify or HasData, and LinkedIn with Apify or Apollo.io.</p>
             <div class="field"><span id="setup-provider-label">Search Indeed with</span>
               <div class="seg" role="radiogroup" aria-labelledby="setup-provider-label">
                 <label><input type="radio" name="setup-provider" value="apify" checked><span>Apify</span></label>
                 <label><input type="radio" name="setup-provider" value="hasdata"><span>HasData</span></label>
               </div>
             </div>
-            <label class="toggle setup-linkedin"><input type="checkbox" id="setup-linkedin" checked><span>Also search LinkedIn (needs an Apify token)</span></label>
-            <label class="field" id="setup-hasdata-field" hidden><span>HasData API key</span>
-              <input type="password" id="setup-hasdata" autocomplete="off" spellcheck="false" maxlength="200">
-              <small>Searches Indeed through HasData's Indeed MCP server. If your browser can't reach it, switch Indeed to Apify. <a href="https://hasdata.com/" target="_blank" rel="noopener noreferrer">Get a HasData key</a></small>
-            </label>
+            <label class="toggle setup-linkedin"><input type="checkbox" id="setup-linkedin" checked><span>Also search LinkedIn</span></label>
+            <div class="field" id="setup-li-provider-field"><span id="setup-li-provider-label">Search LinkedIn with</span>
+              <div class="seg" role="radiogroup" aria-labelledby="setup-li-provider-label">
+                <label><input type="radio" name="setup-li-provider" value="apify" checked><span>Apify</span></label>
+                <label><input type="radio" name="setup-li-provider" value="apollo"><span>Apollo.io</span></label>
+              </div>
+            </div>
             <label class="field" id="setup-apify-field"><span>Apify API token</span>
               <input type="password" id="setup-apify" autocomplete="off" spellcheck="false" maxlength="200" placeholder="apify_api_…">
-              <small id="setup-apify-why">Searches Indeed and LinkedIn. <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">Get a token</a></small>
+              <small><span id="setup-apify-why">Searches Indeed and LinkedIn.</span> New to Apify? <a href="https://console.apify.com/sign-up" target="_blank" rel="noopener noreferrer">Create a free account</a>, then <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">copy your API token</a>.</small>
+            </label>
+            <label class="field" id="setup-hasdata-field" hidden><span>HasData API key</span>
+              <input type="password" id="setup-hasdata" autocomplete="off" spellcheck="false" maxlength="200">
+              <small>Searches Indeed through HasData's Indeed MCP server. If your browser can't reach it, switch Indeed to Apify. New to HasData? <a href="https://app.hasdata.com/sign-up" target="_blank" rel="noopener noreferrer">Create an account</a>, then <a href="https://app.hasdata.com/" target="_blank" rel="noopener noreferrer">copy your API key from the dashboard</a>.</small>
+            </label>
+            <label class="field" id="setup-apollo-field" hidden><span>Apollo.io API key</span>
+              <input type="password" id="setup-apollo" autocomplete="off" spellcheck="false" maxlength="200">
+              <small>Apollo has no job search of its own, so Sextant finds companies hiring for your job title and reads their openings. That uses about 11 Apollo credits per search, and needs a paid Apollo plan or a free account registered with a work email. Apollo may not accept requests from a browser; if it's blocked, switch LinkedIn to Apify. New to Apollo? <a href="https://app.apollo.io/#/signup" target="_blank" rel="noopener noreferrer">Create an account</a>, then <a href="https://docs.apollo.io/docs/create-api-key" target="_blank" rel="noopener noreferrer">create an API key</a> that allows <code>mixed_companies/search</code> and <code>organizations/job_postings</code>.</small>
             </label>
           </fieldset>
 
@@ -184,8 +195,16 @@
               </div>
               <div class="source-block">
                 <label class="toggle"><input type="checkbox" id="s-linkedin"><span>LinkedIn</span></label>
-                <p class="hint source-note">Searched through Apify, so it needs an Apify token.</p>
                 <div class="source-opts" id="linkedin-opts">
+                  <div class="row2">
+                    <label class="field"><span>Search with</span>
+                      <select id="s-linkedin-provider"><option value="apify">Apify</option><option value="apollo">Apollo.io</option></select>
+                    </label>
+                    <label class="field" id="s-linkedin-companies-field"><span>Companies to check</span>
+                      <input type="number" id="s-linkedin-companies" min="1" max="25" step="1" inputmode="numeric">
+                    </label>
+                  </div>
+                  <p class="hint source-note" id="linkedin-note"></p>
                   <div class="row2">
                     <label class="field"><span>Results per search</span>
                       <input type="number" id="s-linkedin-max" min="5" max="200" step="5" inputmode="numeric">
@@ -268,11 +287,15 @@
       <p class="muted" id="keys-where"></p>
       <label class="field"><span>Apify API token</span>
         <input type="password" id="k-apify" autocomplete="off" spellcheck="false" maxlength="200">
-        <small>Needed for LinkedIn, and for Indeed if you search it with Apify. Tip: make a separate token for Sextant with an expiry date, so you can revoke it without affecting anything else.</small>
+        <small>Needed if you search Indeed or LinkedIn with Apify. <a href="https://console.apify.com/sign-up" target="_blank" rel="noopener noreferrer">Create an account</a> or <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">get your token</a>. Tip: make a separate token for Sextant with an expiry date, so you can revoke it without affecting anything else.</small>
       </label>
       <label class="field"><span>HasData API key</span>
         <input type="password" id="k-hasdata" autocomplete="off" spellcheck="false" maxlength="200">
-        <small>Needed only if you search Indeed with HasData.</small>
+        <small>Needed only if you search Indeed with HasData. <a href="https://app.hasdata.com/sign-up" target="_blank" rel="noopener noreferrer">Create an account</a> or <a href="https://app.hasdata.com/" target="_blank" rel="noopener noreferrer">get your key</a>.</small>
+      </label>
+      <label class="field"><span>Apollo.io API key</span>
+        <input type="password" id="k-apollo" autocomplete="off" spellcheck="false" maxlength="200">
+        <small>Needed only if you search LinkedIn with Apollo.io. <a href="https://app.apollo.io/#/signup" target="_blank" rel="noopener noreferrer">Create an account</a> or <a href="https://docs.apollo.io/docs/create-api-key" target="_blank" rel="noopener noreferrer">see how to create a key</a>.</small>
       </label>
       <label class="toggle"><input type="checkbox" id="k-show"><span>Show keys</span></label>
       <div class="actions spread">
@@ -360,10 +383,10 @@
       <ol class="kit-steps">
         <li><strong>Download the kit.</strong> It includes your search plan. Your API keys are not included.</li>
         <li><strong>Create a GitHub repository</strong> and upload the files. A private repository works.</li>
-        <li><strong>Add your keys as repository secrets:</strong> <code>RESEND_API_KEY</code>, <code>EMAIL_TO</code> and <code>EMAIL_FROM</code>, plus <code>APIFY_TOKEN</code> if you search LinkedIn or use Apify for Indeed, and <code>HASDATA_API_KEY</code> if you use HasData.</li>
+        <li><strong>Add your keys as repository secrets:</strong> <code>RESEND_API_KEY</code>, <code>EMAIL_TO</code> and <code>EMAIL_FROM</code>, plus <code>APIFY_TOKEN</code> if you use Apify, <code>HASDATA_API_KEY</code> if you use HasData, and <code>APOLLO_API_KEY</code> if you use Apollo.io.</li>
         <li><strong>Run the workflow once</strong> from the Actions tab. After that it runs daily.</li>
       </ol>
-      <p class="muted">Email is sent with <a href="https://resend.com" target="_blank" rel="noopener noreferrer">Resend</a>, which has a free tier. Full instructions are in the kit's README. Your email address lives in your GitHub secrets, so Sextant never sees it.</p>
+      <p class="muted">Email is sent with Resend, which has a free tier: <a href="https://resend.com/signup" target="_blank" rel="noopener noreferrer">create a Resend account</a>, then <a href="https://resend.com/api-keys" target="_blank" rel="noopener noreferrer">create an API key</a>. Full instructions are in the kit's README. Your email address lives in your GitHub secrets, so Sextant never sees it.</p>
       <p class="form-error" id="kit-error" role="alert" hidden></p>
       <div class="actions">
         <button type="button" class="btn" data-close>Close</button>
@@ -373,6 +396,7 @@
   </dialog>
 
   <footer class="site-foot">
+    <a href="about.html">How did Sextant come about?</a>
     <a href="privacy.html">How Sextant handles your data</a>
     <a href="https://jimliddle.github.io/screenguard-cv/" target="_blank" rel="noopener noreferrer">ScreenGuard CV: check your CV against a job</a>
   </footer>

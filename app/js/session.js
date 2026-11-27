@@ -11,18 +11,18 @@ import { defaultSpec, sanitizeSpec } from './core/spec.js';
 
 // viewedThrough: the latest search whose results the user has actually seen on screen.
 const emptyHistory = () => ({ jobs: [], seen: {}, runAt: null, viewedThrough: null, sources: [] });
-const emptyKeys = () => ({ apify: '', hasdata: '' });
+const emptyKeys = () => ({ apify: '', hasdata: '', apollo: '' });
 
 function cleanKeys(k = {}) {
   const tidy = (v) => (typeof v === 'string' ? v.trim().slice(0, 200) : '');
-  return { apify: tidy(k.apify), hasdata: tidy(k.hasdata) };
+  return { apify: tidy(k.apify), hasdata: tidy(k.hasdata), apollo: tidy(k.apollo) };
 }
 
 const MAX_JOBS = 3000;
 const MAX_SEEN = 20000;
 const txt = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const iso = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null);
-const SOURCES = new Set(['indeed', 'linkedin']);
+const SOURCES = new Set(['indeed', 'linkedin', 'apollo']);
 
 /** Rebuild a stored job field by field, so corrupted or tampered data can't break the page. */
 function cleanJob(j) {
@@ -135,7 +135,7 @@ export class Session extends EventTarget {
   }
 
   get hasKeys() {
-    return !!this.keys.apify || !!this.keys.hasdata;
+    return !!this.keys.apify || !!this.keys.hasdata || !!this.keys.apollo;
   }
 
   /** Returns 'setup', 'locked' or 'ready'. */

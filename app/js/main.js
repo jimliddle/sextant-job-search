@@ -26,7 +26,7 @@ const MODES = [
 ];
 const MODE_LABEL = { none: 'Nothing saved', session: 'Keys forgotten on close', vault: 'Encrypted' };
 const MODE_SHORT = { none: 'Not saved', session: 'Session keys', vault: 'Encrypted' };
-const SOURCE_NAME = { indeed: 'Indeed', linkedin: 'LinkedIn' };
+const SOURCE_NAME = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io' };
 
 const S = new Session();
 const ui = { q: '', src: 'all', newOnly: false, showClosed: false, sort: 'posted' };
@@ -184,9 +184,10 @@ function initSetup() {
     $('#setup-modes').append(h('p', { class: 'hint', text: "This browser isn't letting Sextant save data (private browsing can do this), so nothing will be kept." }));
   }
   fillCountries($('#setup-country'), 'US');
-  for (const id of ['#setup-apify', '#setup-hasdata', '#setup-pass1', '#setup-pass2', '#setup-keywords', '#setup-location']) $(id).value = '';
+  for (const id of ['#setup-apify', '#setup-hasdata', '#setup-apollo', '#setup-pass1', '#setup-pass2', '#setup-keywords', '#setup-location']) $(id).value = '';
   $('#setup-pass').hidden = true;
   $('input[name="setup-provider"][value="apify"]').checked = true;
+  $('input[name="setup-li-provider"][value="apify"]').checked = true;
   $('#setup-linkedin').checked = true;
   updateSetupKeys();
   setError($('#setup-error'), '');
@@ -197,25 +198,39 @@ $('#setup-modes').addEventListener('change', () => {
 });
 $('#setup-pass1').addEventListener('input', (e) => ($('#setup-pass-hint').textContent = checkPassphrase(e.target.value).hint + " If you forget it, your saved data can't be recovered."));
 /** Show only the key fields the chosen sources need, and say why each is needed. */
-function updateSetupKeys() {
-  const hasdata = $('input[name="setup-provider"]:checked').value === 'hasdata';
+function setupChoices() {
+  const indeed = $('input[name="setup-provider"]:checked').value;
   const linkedin = $('#setup-linkedin').checked;
-  const needsApify = !hasdata || linkedin;
-  setError($('#setup-error'), '');
-  $('#setup-hasdata-field').hidden = !hasdata;
-  $('#setup-apify-field').hidden = !needsApify;
-  const why = $('#setup-apify-why');
-  const link = why.querySelector('a');
-  why.replaceChildren(!hasdata && linkedin ? 'Searches Indeed and LinkedIn. ' : linkedin ? 'Searches LinkedIn. ' : 'Searches Indeed. ', link);
+  const liProvider = $('input[name="setup-li-provider"]:checked').value;
+  return {
+    indeed,
+    linkedin,
+    liProvider,
+    apifyIndeed: indeed === 'apify',
+    apifyLinkedIn: linkedin && liProvider === 'apify',
+    needsApollo: linkedin && liProvider === 'apollo',
+  };
 }
-for (const r of $$('input[name="setup-provider"]')) r.addEventListener('change', updateSetupKeys);
+
+function updateSetupKeys() {
+  const c = setupChoices();
+  setError($('#setup-error'), '');
+  $('#setup-li-provider-field').hidden = !c.linkedin;
+  $('#setup-hasdata-field').hidden = c.indeed !== 'hasdata';
+  $('#setup-apollo-field').hidden = !c.needsApollo;
+  $('#setup-apify-field').hidden = !(c.apifyIndeed || c.apifyLinkedIn);
+  $('#setup-apify-why').textContent =
+    c.apifyIndeed && c.apifyLinkedIn ? 'Searches Indeed and LinkedIn.' : c.apifyLinkedIn ? 'Searches LinkedIn.' : 'Searches Indeed.';
+}
+for (const r of $$('input[name="setup-provider"], input[name="setup-li-provider"]')) r.addEventListener('change', updateSetupKeys);
 $('#setup-linkedin').addEventListener('change', updateSetupKeys);
 
 async function completeSetup(searchAfter) {
   const err = $('#setup-error');
   const mode = $('input[name="setup-mode"]:checked')?.value || 'session';
-  const provider = $('input[name="setup-provider"]:checked').value;
-  const keys = { apify: $('#setup-apify').value, hasdata: $('#setup-hasdata').value };
+  const c = setupChoices();
+  const provider = c.indeed;
+  const keys = { apify: $('#setup-apify').value, hasdata: $('#setup-hasdata').value, apollo: $('#setup-apollo').value };
   const keywords = $('#setup-keywords').value.trim();
   const country = $('#setup-country').value;
 
@@ -225,11 +240,15 @@ async function completeSetup(searchAfter) {
     if (!check.ok) return setError(err, `Passphrase: ${check.hint}`);
     if (p1 !== $('#setup-pass2').value) return setError(err, "The passphrases don't match.");
   }
-  const linkedin = $('#setup-linkedin').checked;
+  const linkedin = c.linkedin;
   if (provider === 'hasdata' && !keys.hasdata.trim()) return setError(err, 'Add your HasData API key, or choose Apify for Indeed.');
-  if (linkedin && !keys.apify.trim()) return setError(err, 'Add your Apify API token to search LinkedIn, or turn off LinkedIn.');
-  if (provider === 'apify' && !keys.apify.trim()) return setError(err, 'Add your Apify API token to search Indeed, or choose HasData.');
-  if (!linkedin && provider === 'hasdata') keys.apify = '';
+  if (c.apifyIndeed && !keys.apify.trim()) return setError(err, 'Add your Apify API token to search Indeed, or choose HasData.');
+  if (c.apifyLinkedIn && !keys.apify.trim()) return setError(err, 'Add your Apify API token to search LinkedIn, choose Apollo.io, or turn off LinkedIn.');
+  if (c.needsApollo && !keys.apollo.trim()) return setError(err, 'Add your Apollo.io API key, choose Apify for LinkedIn, or turn off LinkedIn.');
+  // Keep only the keys the chosen sources use.
+  if (!c.apifyIndeed && !c.apifyLinkedIn) keys.apify = '';
+  if (provider !== 'hasdata') keys.hasdata = '';
+  if (!c.needsApollo) keys.apollo = '';
   if (!keywords) return setError(err, 'Add a job title or keywords to search for.');
   setError(err, '');
 
@@ -243,10 +262,10 @@ async function completeSetup(searchAfter) {
         ...S.spec,
         searches: [{ keywords, location: $('#setup-location').value }],
         indeed: { ...S.spec.indeed, provider, country, domain: DOMAIN[country] },
-        linkedin: { ...S.spec.linkedin, enabled: linkedin },
+        linkedin: { ...S.spec.linkedin, enabled: linkedin, provider: c.liProvider },
       },
     });
-    $('#setup-pass1').value = $('#setup-pass2').value = $('#setup-apify').value = $('#setup-hasdata').value = '';
+    $('#setup-pass1').value = $('#setup-pass2').value = $('#setup-apify').value = $('#setup-hasdata').value = $('#setup-apollo').value = '';
     enterApp();
     if (searchAfter) startSearch();
   } catch (e) {
@@ -411,9 +430,23 @@ function fillPlan(spec) {
   fillCountries($('#s-indeed-country'), spec.indeed.country);
   $('#s-indeed-max').value = spec.indeed.maxResultsPerSearch;
   $('#s-linkedin').checked = spec.linkedin.enabled;
+  $('#s-linkedin-provider').value = spec.linkedin.provider;
+  $('#s-linkedin-companies').value = spec.linkedin.apolloCompaniesPerSearch;
   $('#s-linkedin-max').value = spec.linkedin.maxResultsPerSearch;
   $('#s-linkedin-remote').checked = spec.linkedin.remoteOnly;
+  updateLinkedInOptions();
 }
+
+/** Show Apollo's extra setting and explain what the chosen LinkedIn provider does. */
+function updateLinkedInOptions() {
+  const apollo = $('#s-linkedin-provider').value === 'apollo';
+  $('#s-linkedin-companies-field').hidden = !apollo;
+  $('#s-linkedin-remote').closest('.field').hidden = apollo;
+  $('#linkedin-note').textContent = apollo
+    ? 'Apollo.io finds companies hiring for your job title, then reads their openings. Each search uses one credit plus one per company checked. Links go to wherever the company advertises the job.'
+    : 'Searched through Apify with your Apify token.';
+}
+$('#s-linkedin-provider').addEventListener('change', updateLinkedInOptions);
 
 function readPlan() {
   const country = $('#s-indeed-country').value;
@@ -437,6 +470,8 @@ function readPlan() {
     linkedin: {
       ...S.spec.linkedin,
       enabled: $('#s-linkedin').checked,
+      provider: $('#s-linkedin-provider').value,
+      apolloCompaniesPerSearch: $('#s-linkedin-companies').value,
       maxResultsPerSearch: $('#s-linkedin-max').value,
       remoteOnly: $('#s-linkedin-remote').checked,
     },
@@ -451,10 +486,14 @@ function planChanged() {
 $('#plan-form').addEventListener('input', planChanged);
 $('#plan-form').addEventListener('change', planChanged);
 
+const usesApifyIndeed = (spec) => spec.indeed.enabled && spec.indeed.provider === 'apify';
+const usesApifyLinkedIn = (spec) => spec.linkedin.enabled && spec.linkedin.provider === 'apify';
+const usesApollo = (spec) => spec.linkedin.enabled && spec.linkedin.provider === 'apollo';
+
 function missingKey(spec) {
-  const needsApify = spec.linkedin.enabled || (spec.indeed.enabled && spec.indeed.provider === 'apify');
-  if (needsApify && !S.keys.apify) return 'apify';
   if (spec.indeed.enabled && spec.indeed.provider === 'hasdata' && !S.keys.hasdata) return 'hasdata';
+  if ((usesApifyIndeed(spec) || usesApifyLinkedIn(spec)) && !S.keys.apify) return 'apify';
+  if (usesApollo(spec) && !S.keys.apollo) return 'apollo';
   return null;
 }
 
@@ -473,15 +512,19 @@ function updateRunHint() {
     hint.textContent =
       missing === 'hasdata'
         ? 'Add your HasData key under Keys, or switch Indeed to Apify.'
-        : spec.linkedin.enabled && !(spec.indeed.enabled && spec.indeed.provider === 'apify')
-          ? 'LinkedIn needs an Apify token. Add one under Keys, or turn LinkedIn off.'
-          : 'Add your Apify token under Keys to search.';
+        : missing === 'apollo'
+          ? 'Add your Apollo.io key under Keys, or switch LinkedIn to Apify.'
+          : usesApifyLinkedIn(spec) && !usesApifyIndeed(spec)
+            ? 'LinkedIn with Apify needs an Apify token. Add one under Keys, or switch LinkedIn to Apollo.io or off.'
+            : 'Add your Apify token under Keys to search.';
   } else {
-    const apifyRuns = n * ((spec.linkedin.enabled ? 1 : 0) + (spec.indeed.enabled && spec.indeed.provider === 'apify' ? 1 : 0));
+    const apifyRuns = n * ((usesApifyLinkedIn(spec) ? 1 : 0) + (usesApifyIndeed(spec) ? 1 : 0));
     const hasdataCalls = spec.indeed.enabled && spec.indeed.provider === 'hasdata' ? n * spec.indeed.pagesPerSearch : 0;
+    const apolloCredits = usesApollo(spec) ? n * (1 + spec.linkedin.apolloCompaniesPerSearch) : 0;
     const parts = [];
     if (apifyRuns) parts.push(`${apifyRuns} Apify run${apifyRuns === 1 ? '' : 's'}`);
     if (hasdataCalls) parts.push(`up to ${hasdataCalls} HasData call${hasdataCalls === 1 ? '' : 's'}`);
+    if (apolloCredits) parts.push(`up to ${apolloCredits} Apollo credits`);
     hint.textContent = `Uses ${parts.join(' and ')}, charged to your accounts.`;
   }
   btn.disabled = !!running || !n || !!missing || (!spec.indeed.enabled && !spec.linkedin.enabled);
@@ -499,7 +542,7 @@ addEventListener('beforeunload', (e) => {
 });
 
 function sourceLabel(spec, source) {
-  if (source === 'linkedin') return 'LinkedIn';
+  if (source === 'linkedin') return spec.linkedin.provider === 'apollo' ? 'LinkedIn via Apollo.io' : 'LinkedIn via Apify';
   return `Indeed via ${spec.indeed.provider === 'hasdata' ? 'HasData' : 'Apify'}`;
 }
 
@@ -770,6 +813,7 @@ $('#btn-csv').addEventListener('click', () => {
 function openKeys() {
   $('#k-apify').value = S.keys.apify;
   $('#k-hasdata').value = S.keys.hasdata;
+  $('#k-apollo').value = S.keys.apollo;
   $('#k-show').checked = false;
   setKeyVisibility(false);
   $('#keys-where').textContent = {
@@ -781,17 +825,17 @@ function openKeys() {
   $('#k-apify').focus();
 }
 function setKeyVisibility(on) {
-  for (const id of ['#k-apify', '#k-hasdata']) $(id).type = on ? 'text' : 'password';
+  for (const id of ['#k-apify', '#k-hasdata', '#k-apollo']) $(id).type = on ? 'text' : 'password';
 }
 $('#btn-keys').addEventListener('click', openKeys);
 $('#k-show').addEventListener('change', (e) => setKeyVisibility(e.target.checked));
 $('#dlg-keys').addEventListener('close', () => {
-  $('#k-apify').value = $('#k-hasdata').value = '';
+  $('#k-apify').value = $('#k-hasdata').value = $('#k-apollo').value = '';
   setKeyVisibility(false);
 });
 $('#keys-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  S.setKeys({ apify: $('#k-apify').value, hasdata: $('#k-hasdata').value });
+  S.setKeys({ apify: $('#k-apify').value, hasdata: $('#k-hasdata').value, apollo: $('#k-apollo').value });
   $('#dlg-keys').close();
   updateRunHint();
   renderList();
@@ -866,21 +910,21 @@ $('#btn-clear-history').addEventListener('click', async () => {
   toast('Job history cleared');
 });
 
-$('#btn-delete-all').addEventListener('click', async () => {
+async function deleteAllData() {
   const ok = await confirmDialog({
     title: 'Delete all your data?',
-    body: 'This removes your keys, search plan and results from this device. It can’t be undone.',
+    body: 'This removes your keys, search plan and results from this browser on this device. It can’t be undone.',
     ok: 'Delete everything',
   });
   if (!ok) return;
-  running?.abort();
-  $('#dlg-privacy').close();
+  clearWorkspace();
   await S.deleteEverything();
-  $('#jobs').replaceChildren();
   initSetup();
   show('setup');
   toast('All data deleted');
-});
+}
+$('#btn-delete-all').addEventListener('click', deleteAllData);
+$('#btn-clear-data').addEventListener('click', deleteAllData);
 
 /* ---------------- Email alerts kit ---------------- */
 

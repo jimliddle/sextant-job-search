@@ -30,24 +30,24 @@
       <li>Everything, encrypted: keys, plan and results are saved, encrypted with a key made from your passphrase. The passphrase itself is never stored, so nobody can recover your data without it, including you.</li>
       <li>Nothing: nothing is saved at all.</li>
     </ul>
-    <p>"Delete everything" removes all of it, and so does clearing this site's data in your browser settings. Your browser may leave traces of deleted data on disk until that space is reused. If that matters to you, turn on your device's disk encryption.</p>
+    <p>To remove everything Sextant has saved, click "Clear data" at the top of the page. "Delete everything" in the storage settings does the same, and so does clearing this site's data in your browser settings. Your browser may leave traces of deleted data on disk until that space is reused. If that matters to you, turn on your device's disk encryption.</p>
 
     <p>PDF and CSV exports are created on your device and saved wherever you choose. They aren't uploaded anywhere.</p>
 
     <h2>Who your browser talks to</h2>
-    <p>When you search, your browser sends the request straight to Apify (<code>api.apify.com</code>), and to HasData (<code>mcp.hasdata.com</code>) if you've chosen it, using your own keys. Their privacy policies cover those requests. The page blocks every other connection, so there are no analytics, trackers, or fonts and scripts from other sites.</p>
+    <p>When you search, your browser sends the request straight to the services you've chosen, using your own keys: Apify (<code>api.apify.com</code>), HasData (<code>mcp.hasdata.com</code>) and Apollo.io (<code>api.apollo.io</code>). Their privacy policies cover those requests. The page blocks every other connection, so there are no analytics, trackers, or fonts and scripts from other sites.</p>
     <p>Like any website, the host can see that your browser loaded the page. Nothing you type into Sextant is sent to it.</p>
 
     <h2>Email alerts</h2>
-    <p>The email alerts kit runs on your own GitHub account. Your keys and email address are stored there as GitHub secrets and never pass through Sextant.</p>
+    <p>Email alerts don't work if you use this site. You will need to set them up on your own GitHub account: download the email alerts kit from the Email alerts section of the app (or take the <code>kit</code> folder from the <a href="https://github.com/jimliddle/sextant-job-search" target="_blank" rel="noopener noreferrer">GitHub repo</a>) and follow its instructions. Once you have done that, your keys and email address are stored in your GitHub account and never pass through Sextant.</p>
 
     <h2>What Sextant can't protect against</h2>
     <p>Anyone using your browser while Sextant is unlocked can see what it shows. So can browser extensions that have permission to read every page. Someone who copies your browser's files could try to guess your passphrase, and a long one makes that impractical.</p>
 
     <h2>LinkedIn and Indeed</h2>
-    <p>Results come from third-party services that read public job listings. LinkedIn's terms of service prohibit scraping, so using Sextant for LinkedIn is at your own risk.</p>
+    <p>Results come from third-party services that read public job listings or, with Apollo.io, company job postings. LinkedIn's terms of service prohibit scraping, so using Sextant for LinkedIn is at your own risk.</p>
 
-    <p><a href="./">Back to Sextant</a></p>
+    <p><a href="./">Back to Sextant</a> or read <a href="about.html">how Sextant came about</a>.</p>
   </main>
 </body>
 </html>

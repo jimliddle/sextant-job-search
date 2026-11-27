@@ -4,6 +4,7 @@ import { McpHttpClient, toolJson } from './mcp.js';
 
 const APIFY = 'https://api.apify.com/v2';
 export const HASDATA_MCP_URL = 'https://mcp.hasdata.com/mcp?apis=indeed';
+export const APOLLO_API = 'https://api.apollo.io/api/v1';
 const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT']);
 
 export class SourceError extends Error {
@@ -177,4 +178,88 @@ function nextStart(data) {
   } catch {
     return null;
   }
+}
+
+/* ---------------- Apollo.io ---------------- */
+
+async function apolloFetch(path, apiKey, init = {}, signal) {
+  let res;
+  try {
+    res = await fetch(`${APOLLO_API}${path}`, {
+      ...init,
+      signal,
+      headers: { 'x-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json', 'Cache-Control': 'no-cache' },
+    });
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e;
+    throw new SourceError(
+      'Apollo.io could not be reached from this browser. It may not accept browser requests. Switch LinkedIn to Apify, or use the email alerts kit, which runs on a server.',
+      { network: true }
+    );
+  }
+  if (res.ok) return res.json();
+  let msg = '';
+  try {
+    const body = await res.json();
+    msg = body?.error || body?.message || '';
+  } catch {
+    /* not json */
+  }
+  msg = String(msg).slice(0, 200);
+  if (res.status === 401) throw new SourceError('Apollo.io rejected the API key.', { auth: true });
+  if (res.status === 403) {
+    throw new SourceError(
+      `Apollo.io refused the request${msg ? `: ${msg}` : ''}. Company search needs a paid Apollo plan (or a free account registered with a work email), and a scoped key must allow mixed_companies/search and organizations/job_postings.`,
+      { auth: true }
+    );
+  }
+  if (res.status === 429) throw new SourceError('Apollo.io rate limit reached. Try again later.');
+  throw new SourceError(`Apollo.io returned ${res.status}${msg ? `: ${msg}` : ''}`);
+}
+
+const STOP = new Set(['and', 'or', 'the', 'a', 'an', 'of', 'in', 'for', 'to', 'with', 'at']);
+
+/** Does a posting title contain every meaningful word of the search keywords? */
+export function titleMatches(title, keywords) {
+  const t = String(title || '').toLowerCase();
+  const words = String(keywords || '').toLowerCase().split(/[^a-z0-9+#.]+/).filter((w) => w && !STOP.has(w));
+  return words.length > 0 && words.every((w) => t.includes(w));
+}
+
+/**
+ * Apollo has no keyword job search. Find companies with matching open roles,
+ * then read each company's postings and keep those whose title matches.
+ * Credits: 1 for the company search plus 1 per company checked.
+ */
+export async function fetchLinkedInApollo(spec, apiKey, { signal, log = () => {}, now = new Date() } = {}) {
+  if (!apiKey) throw new SourceError('Add your Apollo.io API key, or switch LinkedIn to Apify.', { auth: true });
+  const li = spec.linkedin;
+  const since = new Date(now.getTime() - li.postedWithinDays * 86400e3).toISOString().slice(0, 10);
+  const all = [];
+  for (const search of spec.searches) {
+    const q = new URLSearchParams();
+    q.append('q_organization_job_titles[]', search.keywords);
+    const remote = /^remote$/i.test(search.location || '');
+    if (search.location && !remote) q.append('organization_job_locations[]', search.location);
+    q.append('organization_job_posted_at_range[min]', since);
+    q.append('per_page', String(li.apolloCompaniesPerSearch));
+    q.append('page', '1');
+    const found = await apolloFetch(`/mixed_companies/search?${q}`, apiKey, { method: 'POST', body: '{}' }, signal);
+    const orgs = [...(found.organizations || []), ...(found.accounts || [])]
+      .filter((o) => o && typeof o.id === 'string' && /^[a-f0-9]{8,40}$/i.test(o.organization_id || o.id))
+      .slice(0, li.apolloCompaniesPerSearch);
+    let kept = 0;
+    for (const org of orgs) {
+      if (kept >= li.maxResultsPerSearch) break;
+      const id = encodeURIComponent(org.organization_id || org.id);
+      const data = await apolloFetch(`/organizations/${id}/job_postings?per_page=100&page=1`, apiKey, {}, signal);
+      for (const p of data.organization_job_postings || []) {
+        if (!titleMatches(p.title, search.keywords)) continue;
+        all.push({ ...p, _company: org.name || '' });
+        if (++kept >= li.maxResultsPerSearch) break;
+      }
+    }
+    log(`Apollo "${search.keywords}": ${orgs.length} companies, ${kept} matching jobs`);
+  }
+  return all;
 }

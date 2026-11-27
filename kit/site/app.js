@@ -9,7 +9,7 @@
     stats: $('stats'), notice: $('notice'), list: $('jobs'), empty: $('empty'), count: $('count'),
     q: $('q'), newOnly: $('newOnly'), showClosed: $('showClosed'), sort: $('sort'), controls: $('controls'),
   };
-  const SOURCE = { indeed: 'Indeed', linkedin: 'LinkedIn' };
+  const SOURCE = { indeed: 'Indeed', linkedin: 'LinkedIn', apollo: 'Apollo.io' };
   const NEW_WINDOW_MS = 26 * 3600e3; // "new" = found in the latest daily run
   const PREFS_KEY = 'sextant.dash.v1';
 

@@ -2,7 +2,9 @@
 
 Sextant is a job search for Indeed and LinkedIn that runs in the browser. Each person uses their own API keys, and their keys, searches and results are stored on their own device. The site is static files with no server behind it, so whoever hosts it never receives anyone's data.
 
-A person sets up a search plan (job titles, locations, a few filters) and runs it. Sextant asks Apify, or HasData's Indeed MCP server, for matching jobs. HasData covers Indeed only; LinkedIn is searched through Apify, so someone who only has a HasData key can search Indeed with LinkedIn switched off. It merges the two sites' results and drops duplicates. Jobs found since the person last looked at their results are marked New. Older jobs say when they were first found, and jobs that have been taken down can be shown as no longer listed. Results from a search that finished in a background tab stay marked New until they've actually been on screen, and "Mark all as seen" clears the labels. Each result links to the original posting. The results on screen, with whatever filters are applied, can be saved as a PDF through the browser's print dialog or downloaded as a CSV for a spreadsheet.
+A person sets up a search plan (job titles, locations, a few filters) and runs it. Sextant asks the services the person has chosen for matching jobs. Indeed can be searched with [Apify](https://console.apify.com/sign-up) or [HasData](https://app.hasdata.com/sign-up)'s Indeed MCP server, and LinkedIn with Apify or [Apollo.io](https://app.apollo.io/#/signup). Apollo has no job search of its own, so Sextant finds companies hiring for the job title and reads their openings, which costs one Apollo credit per company checked. Setup only asks for the keys the chosen services need, and links to where each one is created.
+
+Sextant merges the two sites' results and drops duplicates. Jobs found since the person last looked at their results are marked New. Older jobs say when they were first found, and jobs that have been taken down can be shown as no longer listed. Results from a search that finished in a background tab stay marked New until they've actually been on screen, and "Mark all as seen" clears the labels. Each result links to the original posting. The results on screen, with whatever filters are applied, can be saved as a PDF through the browser's print dialog or downloaded as a CSV for a spreadsheet.
 
 The browser can't send email on a schedule. For that, Sextant offers a download: a small GitHub Actions project, pre-filled with the person's search plan, that runs every morning on their own GitHub account and emails new jobs through Resend. It has its own README.
 
@@ -35,7 +37,7 @@ python3 test/e2e/run.py    # browser test; needs npm run serve, Playwright and C
 
 | Folder | Contents |
 |---|---|
-| `app` | The website: pages, styles, scripts and the self-hosted font |
+| `app` | The website: the app, the privacy and "how it came about" pages, styles, scripts and the self-hosted font |
 | `core` | Code shared by the app and the kit: search plan rules, the Apify and HasData clients, a small MCP client, and the merging and "what's new" logic |
 | `kit` | The email alerts project people download |
 | `test` | Unit tests, an MCP test against a server built with the official SDK, and the browser test |
@@ -56,7 +58,7 @@ The encrypted option derives a key from the person's passphrase with PBKDF2-HMAC
 
 Sextant locks after 15 minutes without activity; the limit is adjustable. Locking discards the key, the decrypted data and everything the page was showing, including the search plan fields. Browsers slow down timers in background tabs, so the idle check also runs whenever the tab becomes visible again.
 
-"Clear keys" removes the keys at once. "Delete everything" deletes Sextant's database. On the lock screen, "Forgot it?" deletes the saved data so the person can start again.
+"Clear keys" removes the keys at once. "Clear data", in the header on every screen of the app, deletes Sextant's database, which is the only place it stores anything (it uses no cookies, local storage or service worker). On the lock screen, "Forgot it?" deletes the saved data so the person can start again.
 
 ### More than one tab
 
@@ -64,7 +66,7 @@ Each change to the storage settings carries an ID. Before saving, a tab checks t
 
 ### The page itself
 
-- The Content Security Policy only allows scripts, styles and fonts from the site itself. Network requests can only go to `api.apify.com` and `mcp.hasdata.com`. There is no analytics, tracking, CDN or third-party font.
+- The Content Security Policy only allows scripts, styles and fonts from the site itself. Network requests can only go to `api.apify.com`, `mcp.hasdata.com` and `api.apollo.io`. There is no analytics, tracking, CDN or third-party font.
 - Trusted Types are enforced, and the code never builds HTML from strings. Job titles and descriptions come from scraped pages, so they are always inserted as plain text. A job link is only rendered if it's an absolute `https` address.
 - Stored data is validated field by field when it's loaded, so corrupted or tampered records can't break the page.
 - CSV exports are built in the browser. Any cell starting with `=`, `+`, `-` or `@`, even after leading spaces, gets an apostrophe in front so spreadsheet apps treat it as text, not a formula. A scraped job title can't run anything when the file is opened.
@@ -82,7 +84,7 @@ The kit has no npm dependencies, so a run downloads nothing beyond GitHub's own 
 
 ## Before you launch
 
-Sextant's MCP client is tested against a server built with the official MCP SDK, but it hasn't been confirmed that HasData's real server accepts requests from a browser. If it refuses them, Sextant tells the person to switch Indeed to Apify. The email kit isn't affected because it runs on a server.
+Sextant's MCP client is tested against a server built with the official MCP SDK, but it hasn't been confirmed that HasData's real server accepts requests from a browser. The same goes for Apollo.io, and there are reports of Apollo refusing browser requests. Its company search also appears to need a paid Apollo plan or a free account registered with a work email. If either refuses them, Sextant tells the person to switch that source to Apify. The email kit isn't affected because it runs on a server.
 
 The Apify actors used (`curious_coder/linkedin-jobs-scraper` and `misceres/indeed-scraper`) are maintained by third parties. If one changes the fields it returns, the mapping in `core/normalize.js` needs updating. Each person pays Apify for their own results, and a search that's still running when its tab is closed keeps running, and costing, on Apify.
 
