@@ -9,7 +9,7 @@ It all runs in your GitHub account. Your API keys and email address are stored t
 | Service | What it's for | Cost |
 |---|---|---|
 | GitHub | Runs the daily search with GitHub Actions | The free allowance is far more than this needs |
-| [Apify](https://console.apify.com/settings/integrations) | LinkedIn, and Indeed unless you use HasData | Paid per result from your Apify credit |
+| [Apify](https://console.apify.com/settings/integrations) | LinkedIn (the only way Sextant can search it), and Indeed unless you use HasData | Paid per result from your Apify credit |
 | [HasData](https://hasdata.com/) | Indeed, only if `indeed.provider` is `"hasdata"` | Free for about 100 Indeed requests a month |
 | [Resend](https://resend.com/api-keys) | Sending the email | Free tier |
 
@@ -29,7 +29,7 @@ Resend will only send from a domain you've verified with them. While you're test
 
    | Secret | Value |
    |---|---|
-   | `APIFY_TOKEN` | Your Apify API token. A token made just for this, with an expiry date, is safest. |
+   | `APIFY_TOKEN` | Needed if you search LinkedIn, or Indeed through Apify. A token made just for this, with an expiry date, is safest. |
    | `HASDATA_API_KEY` | Only needed if you use HasData for Indeed |
    | `RESEND_API_KEY` | Your Resend API key |
    | `EMAIL_TO` | Where alerts should go. Separate several addresses with commas. |

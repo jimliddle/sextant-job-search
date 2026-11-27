@@ -186,8 +186,9 @@ function initSetup() {
   fillCountries($('#setup-country'), 'US');
   for (const id of ['#setup-apify', '#setup-hasdata', '#setup-pass1', '#setup-pass2', '#setup-keywords', '#setup-location']) $(id).value = '';
   $('#setup-pass').hidden = true;
-  $('#setup-hasdata-field').hidden = true;
   $('input[name="setup-provider"][value="apify"]').checked = true;
+  $('#setup-linkedin').checked = true;
+  updateSetupKeys();
   setError($('#setup-error'), '');
 }
 
@@ -195,9 +196,20 @@ $('#setup-modes').addEventListener('change', () => {
   $('#setup-pass').hidden = $('input[name="setup-mode"]:checked')?.value !== 'vault';
 });
 $('#setup-pass1').addEventListener('input', (e) => ($('#setup-pass-hint').textContent = checkPassphrase(e.target.value).hint + " If you forget it, your saved data can't be recovered."));
-for (const r of $$('input[name="setup-provider"]')) {
-  r.addEventListener('change', () => ($('#setup-hasdata-field').hidden = $('input[name="setup-provider"]:checked').value !== 'hasdata'));
+/** Show only the key fields the chosen sources need, and say why each is needed. */
+function updateSetupKeys() {
+  const hasdata = $('input[name="setup-provider"]:checked').value === 'hasdata';
+  const linkedin = $('#setup-linkedin').checked;
+  const needsApify = !hasdata || linkedin;
+  setError($('#setup-error'), '');
+  $('#setup-hasdata-field').hidden = !hasdata;
+  $('#setup-apify-field').hidden = !needsApify;
+  const why = $('#setup-apify-why');
+  const link = why.querySelector('a');
+  why.replaceChildren(!hasdata && linkedin ? 'Searches Indeed and LinkedIn. ' : linkedin ? 'Searches LinkedIn. ' : 'Searches Indeed. ', link);
 }
+for (const r of $$('input[name="setup-provider"]')) r.addEventListener('change', updateSetupKeys);
+$('#setup-linkedin').addEventListener('change', updateSetupKeys);
 
 async function completeSetup(searchAfter) {
   const err = $('#setup-error');
@@ -213,8 +225,11 @@ async function completeSetup(searchAfter) {
     if (!check.ok) return setError(err, `Passphrase: ${check.hint}`);
     if (p1 !== $('#setup-pass2').value) return setError(err, "The passphrases don't match.");
   }
-  if (!keys.apify.trim()) return setError(err, 'Add your Apify API token. LinkedIn searches need it.');
+  const linkedin = $('#setup-linkedin').checked;
   if (provider === 'hasdata' && !keys.hasdata.trim()) return setError(err, 'Add your HasData API key, or choose Apify for Indeed.');
+  if (linkedin && !keys.apify.trim()) return setError(err, 'Add your Apify API token to search LinkedIn, or turn off LinkedIn.');
+  if (provider === 'apify' && !keys.apify.trim()) return setError(err, 'Add your Apify API token to search Indeed, or choose HasData.');
+  if (!linkedin && provider === 'hasdata') keys.apify = '';
   if (!keywords) return setError(err, 'Add a job title or keywords to search for.');
   setError(err, '');
 
@@ -228,6 +243,7 @@ async function completeSetup(searchAfter) {
         ...S.spec,
         searches: [{ keywords, location: $('#setup-location').value }],
         indeed: { ...S.spec.indeed, provider, country, domain: DOMAIN[country] },
+        linkedin: { ...S.spec.linkedin, enabled: linkedin },
       },
     });
     $('#setup-pass1').value = $('#setup-pass2').value = $('#setup-apify').value = $('#setup-hasdata').value = '';
@@ -454,7 +470,12 @@ function updateRunHint() {
   } else if (!n) {
     hint.textContent = 'Add a job title or keywords to search for.';
   } else if (missing) {
-    hint.textContent = missing === 'apify' ? 'Add your Apify token under Keys to search.' : 'Add your HasData key under Keys, or switch Indeed to Apify.';
+    hint.textContent =
+      missing === 'hasdata'
+        ? 'Add your HasData key under Keys, or switch Indeed to Apify.'
+        : spec.linkedin.enabled && !(spec.indeed.enabled && spec.indeed.provider === 'apify')
+          ? 'LinkedIn needs an Apify token. Add one under Keys, or turn LinkedIn off.'
+          : 'Add your Apify token under Keys to search.';
   } else {
     const apifyRuns = n * ((spec.linkedin.enabled ? 1 : 0) + (spec.indeed.enabled && spec.indeed.provider === 'apify' ? 1 : 0));
     const hasdataCalls = spec.indeed.enabled && spec.indeed.provider === 'hasdata' ? n * spec.indeed.pagesPerSearch : 0;

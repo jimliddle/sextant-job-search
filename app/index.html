@@ -69,20 +69,22 @@
           </fieldset>
 
           <fieldset class="step">
-            <legend><span class="step-n">2</span>Add your API keys</legend>
-            <label class="field"><span>Apify API token</span>
-              <input type="password" id="setup-apify" autocomplete="off" spellcheck="false" maxlength="200" placeholder="apify_api_…">
-              <small>Runs the LinkedIn search, and Indeed unless you choose HasData. <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">Get a token</a></small>
-            </label>
+            <legend><span class="step-n">2</span>Choose where to search</legend>
+            <p class="hint step-intro">Sextant uses your own accounts with these services. Indeed can be searched with Apify or HasData. LinkedIn is only available through Apify.</p>
             <div class="field"><span id="setup-provider-label">Search Indeed with</span>
               <div class="seg" role="radiogroup" aria-labelledby="setup-provider-label">
                 <label><input type="radio" name="setup-provider" value="apify" checked><span>Apify</span></label>
                 <label><input type="radio" name="setup-provider" value="hasdata"><span>HasData</span></label>
               </div>
             </div>
+            <label class="toggle setup-linkedin"><input type="checkbox" id="setup-linkedin" checked><span>Also search LinkedIn (needs an Apify token)</span></label>
             <label class="field" id="setup-hasdata-field" hidden><span>HasData API key</span>
               <input type="password" id="setup-hasdata" autocomplete="off" spellcheck="false" maxlength="200">
-              <small>Uses HasData's Indeed MCP server. Some browsers may be blocked from reaching it; if so, switch to Apify. <a href="https://hasdata.com/" target="_blank" rel="noopener noreferrer">HasData</a></small>
+              <small>Searches Indeed through HasData's Indeed MCP server. If your browser can't reach it, switch Indeed to Apify. <a href="https://hasdata.com/" target="_blank" rel="noopener noreferrer">Get a HasData key</a></small>
+            </label>
+            <label class="field" id="setup-apify-field"><span>Apify API token</span>
+              <input type="password" id="setup-apify" autocomplete="off" spellcheck="false" maxlength="200" placeholder="apify_api_…">
+              <small id="setup-apify-why">Searches Indeed and LinkedIn. <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener noreferrer">Get a token</a></small>
             </label>
           </fieldset>
 
@@ -182,6 +184,7 @@
               </div>
               <div class="source-block">
                 <label class="toggle"><input type="checkbox" id="s-linkedin"><span>LinkedIn</span></label>
+                <p class="hint source-note">Searched through Apify, so it needs an Apify token.</p>
                 <div class="source-opts" id="linkedin-opts">
                   <div class="row2">
                     <label class="field"><span>Results per search</span>
@@ -265,10 +268,11 @@
       <p class="muted" id="keys-where"></p>
       <label class="field"><span>Apify API token</span>
         <input type="password" id="k-apify" autocomplete="off" spellcheck="false" maxlength="200">
-        <small>Tip: create a separate Apify token for Sextant with an expiry date. You can revoke it at any time without affecting anything else.</small>
+        <small>Needed for LinkedIn, and for Indeed if you search it with Apify. Tip: make a separate token for Sextant with an expiry date, so you can revoke it without affecting anything else.</small>
       </label>
-      <label class="field"><span>HasData API key <em class="opt">optional</em></span>
+      <label class="field"><span>HasData API key</span>
         <input type="password" id="k-hasdata" autocomplete="off" spellcheck="false" maxlength="200">
+        <small>Needed only if you search Indeed with HasData.</small>
       </label>
       <label class="toggle"><input type="checkbox" id="k-show"><span>Show keys</span></label>
       <div class="actions spread">
@@ -356,7 +360,7 @@
       <ol class="kit-steps">
         <li><strong>Download the kit.</strong> It includes your search plan. Your API keys are not included.</li>
         <li><strong>Create a GitHub repository</strong> and upload the files. A private repository works.</li>
-        <li><strong>Add your keys as repository secrets:</strong> <code>APIFY_TOKEN</code>, <code>RESEND_API_KEY</code>, <code>EMAIL_TO</code> and <code>EMAIL_FROM</code>, plus <code>HASDATA_API_KEY</code> if you use HasData.</li>
+        <li><strong>Add your keys as repository secrets:</strong> <code>RESEND_API_KEY</code>, <code>EMAIL_TO</code> and <code>EMAIL_FROM</code>, plus <code>APIFY_TOKEN</code> if you search LinkedIn or use Apify for Indeed, and <code>HASDATA_API_KEY</code> if you use HasData.</li>
         <li><strong>Run the workflow once</strong> from the Actions tab. After that it runs daily.</li>
       </ol>
       <p class="muted">Email is sent with <a href="https://resend.com" target="_blank" rel="noopener noreferrer">Resend</a>, which has a free tier. Full instructions are in the kit's README. Your email address lives in your GitHub secrets, so Sextant never sees it.</p>
